@@ -9,6 +9,12 @@ import { Avatar, Icon } from "./ui.jsx";
 export default function Shell() {
   const { deals, schedule, me, userId } = useApp();
   const [open, setOpen] = useState(false);
+  // 데스크톱: 사이드바 접기(아이콘만) — 브라우저에 기억해 둔다
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; } });
+  const toggleCollapsed = () => setCollapsed((v) => {
+    try { localStorage.setItem(COLLAPSE_KEY, v ? "0" : "1"); } catch { /* 저장 불가 환경 */ }
+    return !v;
+  });
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
 
@@ -17,26 +23,35 @@ export default function Shell() {
   const nudge = sourcingNudge(schedule, userId);
 
   return (
-    <div className="shell">
+    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
       <aside className={`sidebar ${open ? "open" : ""}`}>
-        <Link to="/" className="brand" aria-label="DealArchive 대시보드 홈">
-          <div className="brand-mark">P</div>
-          <div><div className="brand-name">DealArchive</div><div className="brand-sub">PLUS 소싱 매트릭스</div></div>
-        </Link>
+        <div className="side-head">
+          <button className="btn ghost sm side-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed}
+            aria-label={collapsed ? "메뉴 펼치기" : "메뉴 접기"} title={collapsed ? "메뉴 펼치기" : "메뉴 접기"}>
+            <Icon name="menu" width={20} />
+          </button>
+          <Link to="/" className="brand" aria-label="DealArchive 대시보드 홈">
+            <div className="brand-mark">P</div>
+            <div className="brand-text"><div className="brand-name">DealArchive</div><div className="brand-sub">PLUS 소싱 매트릭스</div></div>
+          </Link>
+        </div>
         <nav className="nav" aria-label="주 메뉴">
-          <NavItem to="/" end icon="dash">대시보드</NavItem>
-          <NavItem to="/deals" icon="archive">딜 아카이브<span className="count">{deals?.length ?? "–"}</span></NavItem>
-          <div className="nav-label">신규 딜 심사</div>
-          <NavItem to="/review" icon="vote">심사 보드{pending > 0 && <span className="count" title="내 투표 대기">{pending}</span>}</NavItem>
-          <NavItem to="/new" icon="plus" className={nudge ? "nudge" : ""}
-            title={nudge ? `딜소싱 마감 ${fmtMD(nudge.date)}: 이번 회차에 아직 딜을 등록하지 않았습니다` : undefined}>
-            딜 등록{nudge && <span className="dday urgent">{fmtDday(nudge.dday)}</span>}
+          <NavItem to="/" end icon="dash" label="대시보드" />
+          <NavItem to="/deals" icon="archive" label="딜 아카이브"><span className="count">{deals?.length ?? "–"}</span></NavItem>
+          <div className="nav-label"><span>신규 딜 심사</span></div>
+          <NavItem to="/review" icon="vote" label="심사 보드" className={pending > 0 ? "alert" : ""}
+            title={pending > 0 ? `심사 보드 · 내 투표 대기 ${pending}건` : undefined}>
+            {pending > 0 && <span className="count" title="내 투표 대기">{pending}</span>}
           </NavItem>
-          <div className="nav-label">인사이트</div>
-          <NavItem to="/feed" icon="globe">글로벌 딜 피드</NavItem>
-          <NavItem to="/people" icon="users">담당자</NavItem>
-          <div className="nav-label">관리</div>
-          <NavItem to="/admin" icon="cal">관리자 · 일정</NavItem>
+          <NavItem to="/new" icon="plus" label="딜 등록" className={nudge ? "nudge alert" : ""}
+            title={nudge ? `딜소싱 마감 ${fmtMD(nudge.date)}: 이번 회차에 아직 딜을 등록하지 않았습니다` : undefined}>
+            {nudge && <span className="dday urgent">{fmtDday(nudge.dday)}</span>}
+          </NavItem>
+          <div className="nav-label"><span>인사이트</span></div>
+          <NavItem to="/feed" icon="globe" label="글로벌 딜 피드" />
+          <NavItem to="/people" icon="users" label="담당자" />
+          <div className="nav-label"><span>관리</span></div>
+          <NavItem to="/admin" icon="cal" label="관리자 · 일정" />
         </nav>
         <div className="side-sched" aria-label="다가오는 일정">
           <h6>다가오는 일정</h6>
@@ -46,7 +61,8 @@ export default function Shell() {
             const d = e ? parseYmd(e.date) : null;
             const hot = e && n <= 1;
             return (
-              <Link to="/admin" key={kind} className="sched-row" title={e?.note || undefined}>
+              <Link to="/admin" key={kind} className="sched-row"
+                title={[label, e ? `${fmtMD(e.date)} (${fmtDday(n)})` : "미정", e?.note].filter(Boolean).join(" · ")}>
                 <span className={`cal-chip ${hot ? "hot" : ""}`} aria-hidden="true">
                   {d ? <><small>{d.getMonth() + 1}월</small><b>{d.getDate()}</b></> : <b>–</b>}
                 </span>
@@ -56,7 +72,9 @@ export default function Shell() {
             );
           })}
         </div>
-        <div className="sidebar-foot">{me ? <><Avatar name={me.name} />{me.name}님으로 작업 중</> : "담당자를 선택하세요"}</div>
+        <div className="sidebar-foot" title={me ? `${me.name}님으로 작업 중` : "담당자를 선택하세요"}>
+          <Avatar name={me?.name} /><span>{me ? `${me.name}님으로 작업 중` : "담당자를 선택하세요"}</span>
+        </div>
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <div className="main">
@@ -68,27 +86,41 @@ export default function Shell() {
 }
 
 /* 메뉴 한 줄 — 현재 위치는 채움(fill) 아이콘, 나머지는 선(regular) 아이콘 */
-function NavItem({ to, end, icon, className = "", title, children }) {
+/* label 은 접힌 상태에서 숨겨지므로 title(툴팁)로도 남긴다. children 은 오른쪽 배지(건수·D-day) */
+function NavItem({ to, end, icon, label, className = "", title, children }) {
   return (
-    <NavLink to={to} end={end} title={title} className={({ isActive }) => `${isActive ? "active" : ""} ${className}`}>
-      {({ isActive }) => <><Icon name={icon} weight={isActive ? "fill" : "regular"} />{children}</>}
+    <NavLink to={to} end={end} title={title || label} className={({ isActive }) => `${isActive ? "active" : ""} ${className}`}>
+      {({ isActive }) => <><Icon name={icon} weight={isActive ? "fill" : "regular"} /><span className="lbl">{label}</span>{children}</>}
     </NavLink>
   );
 }
 
+const COLLAPSE_KEY = "da.sidebar.collapsed";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 function Topbar({ onMenu }) {
   const nav = useNavigate();
+  const loc = useLocation();
   const [q, setQ] = useState("");
   const { theme, setTheme } = useApp();
+  const onDeals = loc.pathname === "/deals";
+  // 주소의 검색어와 맞춘다 — 아카이브 안의 검색창·필터 초기화로 바뀌거나 다른 화면으로 나가면 따라간다
+  useEffect(() => { setQ(onDeals ? new URLSearchParams(loc.search).get("q") || "" : ""); }, [onDeals, loc.search]);
+  // 글자가 바뀔 때마다 바로 딜 아카이브에 필터 적용 (엔터 불필요). 아카이브 안에서는 다른 필터를 유지하고 기록을 쌓지 않는다
+  const search = (v) => {
+    setQ(v);
+    if (!onDeals && !v) return;
+    const sp = new URLSearchParams(onDeals ? loc.search : "");
+    v ? sp.set("q", v) : sp.delete("q");
+    nav({ pathname: "/deals", search: sp.toString() }, { replace: onDeals });
+  };
   const isDark = theme === "dark" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
   return (
     <header className="topbar">
       <button className="btn ghost sm menu-btn" onClick={onMenu} aria-label="메뉴 열기"><Icon name="menu" /></button>
-      <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); nav(`/deals?q=${encodeURIComponent(q)}`); }}>
+      <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); search(q); }}>
         <Icon name="search" />
-        <input type="search" placeholder="딜 이름 · 사례 · 리스크 · 담당자 검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="딜 검색" />
+        <input type="search" placeholder="딜 이름 · 사례 · 리스크 · 담당자 검색" value={q} onChange={(e) => search(e.target.value)} aria-label="딜 검색" />
       </form>
       <div className="spacer" />
       <button className="btn ghost sm" onClick={() => setTheme(isDark ? "light" : "dark")} aria-label={isDark ? "라이트 모드" : "다크 모드"}>

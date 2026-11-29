@@ -5,7 +5,7 @@ import { useApp } from "../context.jsx";
 import { catName, consensus, gradeClass, fmtDate } from "../lib.js";
 import { Radar } from "./charts.jsx";
 import {
-  CalendarCheck, CaretLeft, CaretRight, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
+  CalendarCheck, CaretDown, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
   LinkSimple, List, MagnifyingGlass, Moon, Newspaper, Paperclip, PencilSimple, Sun, Trash, Vault,
 } from "@phosphor-icons/react";
 
@@ -13,7 +13,7 @@ import {
    메뉴 아이콘은 딜/금융 성격의 세트(원형 차트 · 금고 · 의사봉 · 악수 · 신문 · 사원증 · 달력 체크). */
 const ICONS = {
   dash: ChartPieSlice, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck,
-  search: MagnifyingGlass, menu: List, chevron: CaretRight, back: CaretLeft, edit: PencilSimple, trash: Trash,
+  search: MagnifyingGlass, menu: List, chevron: CaretRight, back: CaretLeft, down: CaretDown, check: Check, edit: PencilSimple, trash: Trash,
   file: FileText, sun: Sun, moon: Moon, link: LinkSimple, msg: ChatCircleText, clip: Paperclip,
 };
 

@@ -1,5 +1,6 @@
 /* 딜 등록 / 편집 — 이력서처럼 정해진 항목을 채우면 구조화된 데이터로 축적된다.
-   신규 등록 시 작성 중 내용은 브라우저에 임시 저장(새로고침해도 유지). */
+   신규 등록 시 작성 중 내용은 브라우저에 자동 보관(새로고침해도 유지)되고,
+   '임시저장'을 누르면 상품명으로 목록에 남아 왼쪽 단계 목록 아래에서 다시 열 수 있다(이 브라우저에만 저장, 첨부 파일 제외). */
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
@@ -7,9 +8,12 @@ import { api } from "../api.js";
 import { GRADE_IDS, fmtSize, splitCases } from "../lib.js";
 import { Radar } from "../components/charts.jsx";
 import { Icon, Loading } from "../components/ui.jsx";
+import Select from "../components/Select.jsx";
 
-const DRAFT_KEY = "da.draft";
+const DRAFT_KEY = "da.draft";     // 작성 중인 화면 그대로(자동)
+const DRAFTS_KEY = "da.drafts";   // 임시저장 목록 [{ id, name, saved_at, data }]
 const EMPTY = {
+  draft_id: "",                   // 임시저장 목록에서 연 글이면 그 id
   name: "", category: "", subcategory: "", region: "", vehicle: "", sourcing_model: "", tags: "",
   summary: "", structure: "", cases_overseas: "", cases_domestic: "",
   target_return: "", horizon: "", liquidity_terms: "", min_ticket: "",
@@ -31,6 +35,10 @@ const fromDeal = (d) => {
 const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || null; } catch { return null; } };
 const writeDraft = (v) => { try { v ? localStorage.setItem(DRAFT_KEY, JSON.stringify(v)) : localStorage.removeItem(DRAFT_KEY); } catch { /* 저장 불가 */ } };
 
+const readDrafts = () => { try { const v = JSON.parse(localStorage.getItem(DRAFTS_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const fmtSaved = (t) => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
 export default function DealForm() {
   const { id } = useParams();
   const isEdit = !!id;
@@ -38,6 +46,7 @@ export default function DealForm() {
   const nav = useNavigate();
   const [f, setF] = useState(() => (isEdit ? null : { ...EMPTY, ...(readDraft() || {}) }));
   const [files, setFiles] = useState([]);
+  const [drafts, setDrafts] = useState(readDrafts);
   const [saving, setSaving] = useState(false);
   const fileInput = useRef(null);
 
@@ -86,13 +95,45 @@ export default function DealForm() {
     }, isEdit ? "저장했습니다" : "딜을 등록했습니다 — 심사 보드에서 투표를 받을 수 있어요");
     setSaving(false);
     if (out) {
-      if (!isEdit) writeDraft(null);
+      if (!isEdit) { writeDraft(null); if (f.draft_id) putDrafts(drafts.filter((d) => d.id !== f.draft_id)); }
       await reloadDeals();
       nav(`/deals/${out.id}`);
     }
   };
 
-  const resetDraft = () => { if (confirm("작성 중인 내용을 모두 지울까요?")) { writeDraft(null); setF({ ...EMPTY }); setFiles([]); } };
+  const putDrafts = (next) => {
+    setDrafts(next);
+    try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(next)); return true; } catch { return false; }
+  };
+  // 임시저장하지 않은 변경이 있는지 — 다른 글을 열거나 새로 쓰기 전에 확인한다
+  const savedDraft = drafts.find((d) => d.id === f.draft_id);
+  const dirty = savedDraft ? !same(savedDraft.data, f) : !same({ ...f, draft_id: "" }, EMPTY);
+
+  const saveDraft = () => {
+    const did = savedDraft ? f.draft_id : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const data = { ...f, draft_id: did };
+    const item = { id: did, name: f.name.trim() || "(제목 없음)", saved_at: new Date().toISOString(), data };
+    const ok = putDrafts([item, ...drafts.filter((d) => d.id !== did)]);
+    setF(data);
+    ok ? toast(`'${item.name}' 임시저장했습니다${files.length ? " (첨부 파일은 저장되지 않습니다)" : ""}`) : toast("브라우저 저장 공간을 쓸 수 없어 임시저장하지 못했습니다", "error");
+  };
+  const openDraft = (d) => {
+    if (d.id === f.draft_id && !dirty) return;
+    if (dirty && !confirm("임시저장하지 않은 내용은 사라집니다. 불러올까요?")) return;
+    setF({ ...EMPTY, ...d.data, draft_id: d.id });
+    setFiles([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const removeDraft = (d) => {
+    if (!confirm(`임시저장한 '${d.name}'을(를) 삭제할까요?`)) return;
+    putDrafts(drafts.filter((x) => x.id !== d.id));
+    if (d.id === f.draft_id) setF((x) => ({ ...x, draft_id: "" }));
+  };
+
+  const resetDraft = () => {
+    if (dirty && !confirm("임시저장하지 않은 내용은 사라집니다. 새로 쓸까요?")) return;
+    writeDraft(null); setF({ ...EMPTY }); setFiles([]);
+  };
 
   return (
     <form onSubmit={submit}>
@@ -105,6 +146,7 @@ export default function DealForm() {
       </div>
 
       <div className="form-layout">
+        <div className="form-side">
         <nav className="card steps" aria-label="작성 단계">
           {steps.map(([k, label], i) => (
             <a key={k} href={`#sec-${k}`} className={done[k] || (k === "files" && files.length) ? "done" : ""}
@@ -113,6 +155,22 @@ export default function DealForm() {
             </a>
           ))}
         </nav>
+        {!isEdit && (
+          <section className="card drafts" aria-label="임시저장 목록">
+            <h6>임시저장 <span>{drafts.length}</span></h6>
+            {drafts.length === 0 && <p className="none">아직 없습니다. 아래 '임시저장'을 누르면 여기에 상품명으로 남습니다.</p>}
+            {drafts.map((d) => (
+              <div key={d.id} className={`draft ${d.id === f.draft_id ? "on" : ""}`}>
+                <button type="button" className="open" onClick={() => openDraft(d)} title={`${d.name} 불러오기`}>
+                  <span className="nm">{d.name}</span>
+                  <span className="dt">{fmtSaved(d.saved_at)}{d.id === f.draft_id && (dirty ? " · 수정 중" : " · 열려 있음")}</span>
+                </button>
+                <button type="button" className="btn ghost sm" onClick={() => removeDraft(d)} aria-label={`${d.name} 삭제`}><Icon name="trash" width={15} /></button>
+              </div>
+            ))}
+          </section>
+        )}
+        </div>
 
         <div className="card">
           <section className="form-sec" id="sec-basic">
@@ -121,22 +179,22 @@ export default function DealForm() {
             <div className="fields">
               <Field label="상품명" req full><input value={f.name} onChange={set("name")} placeholder="예) ABF 에버그린 펀드" required /></Field>
               <Field label="대분류" req>
-                <select value={f.category} onChange={(e) => setF((x) => ({ ...x, category: e.target.value, subcategory: "" }))} required>
+                <Select value={f.category} onChange={(e) => setF((x) => ({ ...x, category: e.target.value, subcategory: "" }))} required>
                   <option value="">선택</option>
                   {meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
+                </Select>
               </Field>
               <Field label="소분류" req help={cat?.desc}>
-                <select value={f.subcategory} onChange={set("subcategory")} required disabled={!cat}>
+                <Select value={f.subcategory} onChange={set("subcategory")} required disabled={!cat}>
                   <option value="">{cat ? "선택" : "대분류를 먼저 선택"}</option>
                   {cat?.subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                </Select>
               </Field>
               <Field label="지역" help="주요 사례·투자 대상 지역">
-                <select value={f.region} onChange={set("region")}>
+                <Select value={f.region} onChange={set("region")}>
                   <option value="">선택</option>
                   {meta.regions.map((r) => <option key={r}>{r}</option>)}
-                </select>
+                </Select>
               </Field>
               <Field label="비히클"><input value={f.vehicle} onChange={set("vehicle")} placeholder="예) 사모 재간접 (FoFs), ETF, 일반사모 투자신탁" /></Field>
               <Field label="소싱 모델"><input value={f.sourcing_model} onChange={set("sourcing_model")} placeholder="예) 잡화점, Original" /></Field>
@@ -236,6 +294,7 @@ export default function DealForm() {
           <div className="form-actions">
             {!userId && <span className="muted" style={{ marginRight: "auto", alignSelf: "center" }}>오른쪽 위에서 담당자를 선택해야 등록할 수 있습니다</span>}
             <button type="button" className="btn" onClick={() => nav(-1)}>취소</button>
+            {!isEdit && <button type="button" className="btn" onClick={saveDraft} disabled={!dirty}>{savedDraft && !dirty ? "임시저장됨" : "임시저장"}</button>}
             <button className="btn primary" disabled={saving || !userId}>{saving ? "저장 중…" : isEdit ? "저장" : "등록하고 심사 요청"}</button>
           </div>
         </div>
@@ -246,7 +305,7 @@ export default function DealForm() {
 
 function Field({ label, req, full, help, children }) {
   const id = useId();
-  const isControl = isValidElement(children) && ["input", "select", "textarea"].includes(children.type);
+  const isControl = isValidElement(children) && ["input", "textarea", Select].includes(children.type);
   return (
     <div className={`field ${full ? "full" : ""}`}>
       <label htmlFor={isControl ? id : undefined}>{label}{req && <span className="req">*</span>}</label>

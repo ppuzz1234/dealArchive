@@ -5,6 +5,7 @@ import { useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { catName, fmtAgo } from "../lib.js";
 import { Empty, Icon, Loading, Modal } from "../components/ui.jsx";
+import Select from "../components/Select.jsx";
 
 const BLANK = { title: "", url: "", source: "", region: "", category: "", summary: "", published_on: "", deal_id: "" };
 
@@ -45,12 +46,12 @@ export default function Feed() {
 
       <div className="filters mb-16">
         <input type="search" placeholder="검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="검색" style={{ width: 200 }} />
-        <select value={fRegion} onChange={(e) => setFRegion(e.target.value)} aria-label="지역">
+        <Select value={fRegion} onChange={(e) => setFRegion(e.target.value)} aria-label="지역">
           <option value="">지역 전체</option>{meta.regions.map((r) => <option key={r}>{r}</option>)}
-        </select>
-        <select value={fCat} onChange={(e) => setFCat(e.target.value)} aria-label="분류">
+        </Select>
+        <Select value={fCat} onChange={(e) => setFCat(e.target.value)} aria-label="분류">
           <option value="">분류 전체</option>{meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        </Select>
       </div>
 
       <section className="card">
@@ -90,14 +91,14 @@ export default function Feed() {
           <div className="grid g-2" style={{ gap: 12 }}>
             <F label="출처"><input value={edit.source} onChange={(e) => setEdit({ ...edit, source: e.target.value })} placeholder="예) Bloomberg, FT, PEI" /></F>
             <F label="발표일"><input type="date" value={edit.published_on} onChange={(e) => setEdit({ ...edit, published_on: e.target.value })} /></F>
-            <F label="지역"><select value={edit.region} onChange={(e) => setEdit({ ...edit, region: e.target.value })}><option value="">선택</option>{meta.regions.map((r) => <option key={r}>{r}</option>)}</select></F>
-            <F label="분류"><select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}><option value="">선택</option>{meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></F>
+            <F label="지역"><Select value={edit.region} onChange={(e) => setEdit({ ...edit, region: e.target.value })}><option value="">선택</option>{meta.regions.map((r) => <option key={r}>{r}</option>)}</Select></F>
+            <F label="분류"><Select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}><option value="">선택</option>{meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></F>
           </div>
           <F label="관련 아카이브 딜">
-            <select value={edit.deal_id} onChange={(e) => setEdit({ ...edit, deal_id: e.target.value })}>
+            <Select value={edit.deal_id} onChange={(e) => setEdit({ ...edit, deal_id: e.target.value })}>
               <option value="">없음</option>
               {(deals || []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            </Select>
           </F>
           <F label="요약 · 시사점"><textarea rows={4} value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} placeholder="무슨 딜인지, 우리에게 주는 시사점" /></F>
         </Modal>

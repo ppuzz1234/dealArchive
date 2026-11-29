@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
-import { GRADE_IDS, catName, consensus, fmtDate, matchesSearch, metricAverages, scoreToGrade, avg } from "../lib.js";
+import { GRADE_IDS, consensus, matchesSearch, metricAverages, scoreToGrade, avg } from "../lib.js";
 import { ChartCard, GradeLegend, Radar, TT, Treemap } from "../components/charts.jsx";
 import { DealCard, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
+import Select from "../components/Select.jsx";
+import SheetTable from "../components/SheetTable.jsx";
 
 const SORTS = {
   score: { name: "평가순", fn: (a, b) => (b.avg_score ?? -1) - (a.avg_score ?? -1) || b.vote_count - a.vote_count },
@@ -17,7 +19,6 @@ const SORTS = {
 export default function Explorer() {
   const { meta, deals, users } = useApp();
   const [sp, setSp] = useSearchParams();
-  const nav = useNavigate();
   const p = Object.fromEntries(sp.entries());
   const set = (patch) => {
     const next = { ...p, ...patch };
@@ -25,6 +26,7 @@ export default function Explorer() {
     setSp(next, { replace: false });
   };
   const view = p.view || "cards";
+  const wide = view === "table";
   const sort = SORTS[p.sort] ? p.sort : "score";
 
   // 분류 외 필터를 먼저 적용 → 트리·차트 카운트도 필터를 반영
@@ -63,73 +65,52 @@ export default function Explorer() {
         </div>
       </div>
 
-      <div className="explorer">
-        <CategoryTree meta={meta} deals={filtered} cat={p.cat} sub={p.sub} onPick={(c, s) => set({ cat: c, sub: s })} />
+      {/* 표 보기: 분류 트리·차트를 접고 전체 폭으로 시트형 리스트를 펼친다 (분류는 필터의 드롭다운으로) */}
+      <div className={`explorer ${wide ? "wide wide-page" : ""}`}>
+        {!wide && <CategoryTree meta={meta} deals={filtered} cat={p.cat} sub={p.sub} onPick={(c, s) => set({ cat: c, sub: s })} />}
 
         <div className="grid" style={{ gap: 16, minWidth: 0 }}>
           <div className="filters">
+            {wide && (
+              <Select value={p.cat || ""} onChange={(e) => set({ cat: e.target.value, sub: "" })} aria-label="대분류">
+                <option value="">분류 전체</option>
+                {meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            )}
             <input type="search" placeholder="검색" value={p.q || ""} onChange={(e) => set({ q: e.target.value })} aria-label="검색" style={{ width: 200 }} />
-            <select value={p.grade || ""} onChange={(e) => set({ grade: e.target.value })} aria-label="합의 등급">
+            <Select value={p.grade || ""} onChange={(e) => set({ grade: e.target.value })} aria-label="합의 등급">
               <option value="">합의 등급 전체</option>
               {GRADE_IDS.map((g) => <option key={g} value={g}>{g}</option>)}
               <option value="none">미평가</option>
-            </select>
-            <select value={p.region || ""} onChange={(e) => set({ region: e.target.value })} aria-label="지역">
+            </Select>
+            <Select value={p.region || ""} onChange={(e) => set({ region: e.target.value })} aria-label="지역">
               <option value="">지역 전체</option>
               {meta.regions.map((r) => <option key={r}>{r}</option>)}
-            </select>
-            <select value={p.owner || ""} onChange={(e) => set({ owner: e.target.value })} aria-label="담당자">
+            </Select>
+            <Select value={p.owner || ""} onChange={(e) => set({ owner: e.target.value })} aria-label="담당자">
               <option value="">담당자 전체</option>
               {users.map((u) => <option key={u.id}>{u.name}</option>)}
-            </select>
-            <select value={p.status || ""} onChange={(e) => set({ status: e.target.value })} aria-label="상태">
+            </Select>
+            <Select value={p.status || ""} onChange={(e) => set({ status: e.target.value })} aria-label="상태">
               <option value="">상태 전체</option>
               {meta.statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-            <select value={sort} onChange={(e) => set({ sort: e.target.value === "score" ? "" : e.target.value })} aria-label="정렬">
+            </Select>
+            <Select value={sort} onChange={(e) => set({ sort: e.target.value === "score" ? "" : e.target.value })} aria-label="정렬">
               {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.name}</option>)}
-            </select>
+            </Select>
             {activeFilters.length > 0 && (
               <button className="btn ghost sm" onClick={() => set(Object.fromEntries(activeFilters.map((k) => [k, ""])))}>필터 초기화</button>
             )}
           </div>
 
-          <DrillViz meta={meta} all={filtered} cat={cat} sub={sub} onPick={(c, s) => set({ cat: c, sub: s })} />
+          {!wide && <DrillViz meta={meta} all={filtered} cat={cat} sub={sub} onPick={(c, s) => set({ cat: c, sub: s })} />}
 
           {list.length === 0 ? (
             <div className="card"><Empty title="조건에 맞는 딜이 없습니다">필터를 줄이거나 다른 분류를 선택해 보세요</Empty></div>
           ) : view === "cards" ? (
             <div className="deal-cards">{list.map((d) => <DealCard key={d.id} deal={d} />)}</div>
           ) : (
-            <div className="card table-wrap">
-              <table className="dtable">
-                <thead>
-                  <tr>
-                    <th onClick={() => set({ sort: "no" })}>No.</th>
-                    <th onClick={() => set({ sort: "name" })}>상품명</th>
-                    <th>분류</th><th>담당자</th><th>지역</th>
-                    <th onClick={() => set({ sort: "" })}>합의</th><th>담당자 등급</th>
-                    <th className="num">투표</th><th className="num">Q&A</th><th>심사일</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((d) => (
-                    <tr key={d.id} onClick={() => nav(`/deals/${d.id}`)}>
-                      <td className="muted">{d.no ?? "신규"}</td>
-                      <td><div className="name">{d.name}</div>{d.status === "review" && <span className="chip accent">심사중</span>}</td>
-                      <td><div>{catName(meta, d.category)}</div><div className="muted">{catName(meta, d.category, d.subcategory)}</div></td>
-                      <td>{d.owner_name}</td>
-                      <td>{d.region || "-"}</td>
-                      <td><Grade g={consensus(d)} /></td>
-                      <td><Grade g={d.owner_grade} hidden={d.self_hidden} /></td>
-                      <td className="num">{d.vote_count}</td>
-                      <td className="num">{d.question_count}{d.open_questions ? ` (${d.open_questions})` : ""}</td>
-                      <td className="muted">{fmtDate(d.review_date)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SheetTable deals={list} />
           )}
         </div>
       </div>
