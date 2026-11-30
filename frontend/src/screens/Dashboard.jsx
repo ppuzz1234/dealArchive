@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { GRADE_IDS, avg, consensus, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, scoreToGrade, sourcingNudge, toYmd, upcomingEvent } from "../lib.js";
+import { GRADE_IDS, consensus, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, sourcingNudge, toYmd, upcomingEvent } from "../lib.js";
 import { ChartCard, GradeLegend, GradeStackBars, HBars, Heatmap, SeqLegend, TT, Treemap } from "../components/charts.jsx";
 import { Avatar, Grade, Loading, Empty } from "../components/ui.jsx";
 
@@ -13,14 +13,17 @@ export default function Dashboard() {
   const [activity, setActivity] = useState([]);
   useEffect(() => { api.activity(12).then(setActivity).catch(() => {}); }, [deals]);
 
+  // 딜 맵 색 = 대분류별 담당자 등급 평균. 비공개 등급이 섞여 있어 서버가 계산한 결과만 받는다 (null 불러오는 중 · false 실패)
+  const [ownerGrades, setOwnerGrades] = useState(null);
+  useEffect(() => { api.ownerGrades().then(setOwnerGrades).catch(() => setOwnerGrades((x) => x || false)); }, [deals]);
+
   const view = useMemo(() => {
     if (!meta || !deals) return null;
     const byCat = meta.categories.map((c) => {
       const list = deals.filter((d) => d.category === c.id);
-      const scores = list.map((d) => d.avg_score).filter((v) => v != null);
       const counts = { A: 0, "B+": 0, B: 0, C: 0, none: 0 };
       for (const d of list) counts[consensus(d) || "none"] += 1;
-      return { c, list, counts, avgScore: avg(scores), metrics: metricAverages(meta, list) };
+      return { c, list, counts, metrics: metricAverages(meta, list) };
     }).filter((x) => x.list.length);
 
     const regions = meta.regions.map((r) => ({ key: r, label: r, value: deals.filter((d) => d.region === r).length })).filter((r) => r.value).sort((a, b) => b.value - a.value);
@@ -46,6 +49,7 @@ export default function Dashboard() {
   if (!view) return <Loading />;
   const nudge = sourcingNudge(schedule, userId);
   const toCat = (id) => nav(`/deals?cat=${id}`);
+  const ownerGrade = (id) => (ownerGrades ? ownerGrades[id] || "미평가" : "-");
 
   return (
     <>
@@ -79,20 +83,30 @@ export default function Dashboard() {
 
       <div className="grid g-main">
         <ChartCard
-          title="분류별 딜 맵" hint="면적 = 딜 수 · 색 = 합의 등급. 타일을 누르면 해당 분류로 이동"
+          title="분류별 딜 맵" hint="면적 = 딜 수 · 색 = 담당자 등급 평균. 타일을 누르면 해당 분류로 이동"
           legend={<GradeLegend />}
-          table={{ columns: ["대분류", "딜 수", "평균 점수", "합의 등급"], rows: view.byCat.map((x) => [x.c.name, x.list.length, x.avgScore?.toFixed(2), scoreToGrade(x.avgScore) || "미평가"]) }}
+          table={{ columns: ["대분류", "딜 수", "담당자 등급 평균"], rows: view.byCat.map((x) => [x.c.name, x.list.length, ownerGrade(x.c.id)]) }}
         >
-          <Treemap
-            height={330}
-            onSelect={(t) => toCat(t.key)}
-            items={view.byCat.map((x) => ({
-              key: x.c.id, label: x.c.name, value: x.list.length, grade: scoreToGrade(x.avgScore),
-              sub: `${x.list.length}건 · 평균 ${scoreToGrade(x.avgScore) || "-"}`,
-              subShort: scoreToGrade(x.avgScore) ? `평균 ${scoreToGrade(x.avgScore)}` : "미평가",
-              tooltip: <TT title={x.c.name} rows={[["딜 수", `${x.list.length}건`], ["평균 점수", x.avgScore ? `${x.avgScore.toFixed(2)} / 4` : "-"], ["소분류", `${new Set(x.list.map((d) => d.subcategory)).size}개`]]} />,
-            }))}
-          />
+          {ownerGrades ? (
+            <Treemap
+              height={330}
+              gradeLabel="담당자 등급 평균"
+              onSelect={(t) => toCat(t.key)}
+              items={view.byCat.map((x) => {
+                const g = ownerGrades[x.c.id] || null;
+                return {
+                  key: x.c.id, label: x.c.name, value: x.list.length, grade: g,
+                  sub: `${x.list.length}건 · 평균 ${g || "-"}`,
+                  subShort: g ? `평균 ${g}` : "미평가",
+                  tooltip: <TT title={x.c.name} rows={[["딜 수", `${x.list.length}건`], ["담당자 등급 평균", g || "미평가"], ["소분류", `${new Set(x.list.map((d) => d.subcategory)).size}개`]]} />,
+                };
+              })}
+            />
+          ) : (
+            <div style={{ minHeight: 330 }}>
+              {ownerGrades === false && <Empty title="딜 맵을 불러오지 못했습니다">잠시 후 새로고침해 주세요</Empty>}
+            </div>
+          )}
         </ChartCard>
 
         <ChartCard

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다크 모드 등급 배색 후보</title>
+<style>
+  body { margin: 0; background: #0e1116; color: #eaf1f5; font: 15px/1.6 "Pretendard", "Malgun Gothic", system-ui, sans-serif; }
+  main { max-width: 1460px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 0; }
+  p { color: #9daab8; margin: 0; }
+  nav { position: sticky; top: 0; background: #0e1116; padding: 12px 0; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #2a313b; margin: 18px 0 8px; }
+  nav a { color: #eaf1f5; text-decoration: none; padding: 6px 14px; border: 1px solid #2a313b; border-radius: 8px; }
+  nav a:hover { background: #1b222b; }
+  section { padding-top: 40px; }
+  .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .sw { display: flex; gap: 6px; }
+  .sw span { display: grid; place-items: center; width: 74px; height: 40px; border-radius: 8px; font-size: 11.5px; font-weight: 700; line-height: 1.2; text-align: center; }
+  .rec { font-size: 12px; font-weight: 700; color: #0e1116; background: #f37321; padding: 2px 8px; border-radius: 6px; }
+  img { display: block; width: 100%; height: auto; border: 1px solid #2a313b; border-radius: 12px; margin-top: 14px; }
+  .cap { font-size: 12.5px; color: #6b7784; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>다크 모드 등급 배색 후보</h1>
+  <p>실제 화면에 등급 색 변수만 바꿔 캡처한 미리보기입니다. 소스에는 아직 반영하지 않았습니다. 미니 레이더와 지표 평균 차트의 파란 선은 별도 색이라 그대로입니다.</p>
+  <nav><a href="#p0">현재</a><a href="#p1">1안 슬레이트</a><a href="#p2">2안 틸</a><a href="#p3">3안 샌드</a></nav>
+
+  <section id="p0">
+    <div class="head"><h2>현재</h2>
+      <div class="sw"><span style="background:#cce3fd;color:#0b0b0b">A<br>#cce3fd</span><span style="background:#84b9f3;color:#0b0b0b">B+<br>#84b9f3</span><span style="background:#338ced;color:#fff">B<br>#338ced</span><span style="background:#1757ac;color:#fff">C<br>#1757ac</span></div></div>
+    <p>원색에 가까운 파랑이 넓은 면적을 채워 검은 배경에서 떠 보입니다.</p>
+    <div class="cap">대시보드</div><img src="0-current-dash.png" alt="현재 배색, 대시보드 딜 맵과 등급 분포">
+    <div class="cap">딜 아카이브</div><img src="0-current-deals.png" alt="현재 배색, 딜 아카이브">
+  </section>
+
+  <section id="p1">
+    <div class="head"><h2>1안 슬레이트</h2><span class="rec">추천</span>
+      <div class="sw"><span style="background:#e3eaf2;color:#10151b">A<br>#e3eaf2</span><span style="background:#a3b7cc;color:#10151b">B+<br>#a3b7cc</span><span style="background:#5b7895;color:#fff">B<br>#5b7895</span><span style="background:#3d5169;color:#fff">C<br>#3d5169</span></div></div>
+    <p>채도를 뺀 청회색. 배경과 같은 계열이라 가장 차분하고, 주황 알림이 유일한 강조로 남습니다. B와 C의 차이는 지금보다 작습니다.</p>
+    <div class="cap">대시보드</div><img src="1-slate-dash.png" alt="1안 슬레이트, 대시보드 딜 맵과 등급 분포">
+    <div class="cap">딜 아카이브</div><img src="1-slate-deals.png" alt="1안 슬레이트, 딜 아카이브">
+  </section>
+
+  <section id="p2">
+    <div class="head"><h2>2안 틸</h2>
+      <div class="sw"><span style="background:#cdeee6;color:#10151b">A<br>#cdeee6</span><span style="background:#7ccbb9;color:#10151b">B+<br>#7ccbb9</span><span style="background:#1f7f73;color:#fff">B<br>#1f7f73</span><span style="background:#1a5750;color:#fff">C<br>#1a5750</span></div></div>
+    <p>청록. 주황 강조색과 보색이라 대비가 선명하지만, 화면에서 두 색이 함께 눈에 띕니다.</p>
+    <div class="cap">대시보드</div><img src="2-teal-dash.png" alt="2안 틸, 대시보드 딜 맵과 등급 분포">
+    <div class="cap">딜 아카이브</div><img src="2-teal-deals.png" alt="2안 틸, 딜 아카이브">
+  </section>
+
+  <section id="p3">
+    <div class="head"><h2>3안 샌드</h2>
+      <div class="sw"><span style="background:#f1e3cd;color:#10151b">A<br>#f1e3cd</span><span style="background:#c8a882;color:#10151b">B+<br>#c8a882</span><span style="background:#8a6a4c;color:#fff">B<br>#8a6a4c</span><span style="background:#5c4a3d;color:#fff">C<br>#5c4a3d</span></div></div>
+    <p>따뜻한 모래와 브론즈. 주황 강조색과 온도가 같아 통일감은 있지만 마감 알림이 덜 눈에 띕니다.</p>
+    <div class="cap">대시보드</div><img src="3-sand-dash.png" alt="3안 샌드, 대시보드 딜 맵과 등급 분포">
+    <div class="cap">딜 아카이브</div><img src="3-sand-deals.png" alt="3안 샌드, 딜 아카이브">
+  </section>
+</main>
+</body>
+</html>

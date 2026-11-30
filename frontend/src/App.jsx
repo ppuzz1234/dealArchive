@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AppProvider, useApp } from "./context.jsx";
 import Shell from "./components/Shell.jsx";
@@ -9,7 +10,11 @@ import Review from "./screens/Review.jsx";
 import Feed from "./screens/Feed.jsx";
 import People from "./screens/People.jsx";
 import Admin from "./screens/Admin.jsx";
-import { Empty } from "./components/ui.jsx";
+
+import { Empty, Loading } from "./components/ui.jsx";
+
+// 차트 라이브러리(ECharts)가 커서 Business Intelligence 화면은 들어갈 때 따로 내려받는다
+const BI = lazy(() => import("./screens/BI.jsx"));
 
 function Routed() {
   const { error } = useApp();
@@ -24,6 +29,7 @@ function Routed() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Dashboard />} />
+        <Route path="bi" element={<Suspense fallback={<Loading />}><BI /></Suspense>} />
         <Route path="deals" element={<Explorer />} />
         <Route path="deals/:id" element={<DealDetail />} />
         <Route path="deals/:id/edit" element={<DealForm />} />

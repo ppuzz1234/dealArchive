@@ -120,6 +120,18 @@ export const STATUSES = [
   { id: "archived", name: "아카이브" },
 ];
 
+/* 사업 단계 — Business Intelligence 화면의 파이프라인. deals.stage 에 저장한다.
+   stage 가 비어 있으면 등록 상태를 따른다: 심사중(review) → review, 아카이브(archived) → ideation.
+   selected 이후와 hold 는 BI 화면에서 사람이 지정한다(manual). id는 DB에 저장되므로 바꾸지 말 것. */
+export const STAGES = [
+  { id: "ideation", name: "아이디어", desc: "소싱·아이디에이션 단계의 후보 풀" },
+  { id: "review", name: "심사", desc: "신규 딜 심사·투표 진행 중" },
+  { id: "selected", name: "선정", desc: "추진 대상으로 선정", manual: true },
+  { id: "structuring", name: "구조화", desc: "상품 구조화·실행 준비 진행 중", manual: true },
+  { id: "launched", name: "출시", desc: "상품 출시 완료", manual: true },
+  { id: "hold", name: "보류", desc: "추진 보류·중단", manual: true, off: true },
+];
+
 export const gradeScore = (g) => GRADES.find((x) => x.id === g)?.score ?? null;
 
 /* 평균 점수 → 가장 가까운 등급 */

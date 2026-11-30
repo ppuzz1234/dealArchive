@@ -33,3 +33,6 @@ coverage/
 
 # local embedded DB (PGlite)
 backend/.data/
+
+# 내부 문서 샘플 (슬라이드 업로드 확인용 — 저장소에 올리지 않는다)
+design-preview/sample/

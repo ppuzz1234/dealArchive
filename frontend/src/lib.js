@@ -100,3 +100,13 @@ export const matchesSearch = (d, q) => {
     .filter(Boolean)
     .some((t) => t.toLowerCase().includes(s));
 };
+
+/* ---------- 사업 단계 · 종합 점수 (Business Intelligence) ---------- */
+/* 단계 — 사람이 지정한 값(deals.stage)이 없으면 등록 상태를 따른다 (backend taxonomy.js STAGES 와 같은 규칙) */
+export const stageOf = (d) => d.stage || (d.status === "review" ? "review" : "ideation");
+/* 종합 점수 — 6대 지표 평균(1~5). 지표가 하나도 없으면 null */
+export const scoreOf = (d, meta) => avg(meta.metrics.map((m) => d.metrics?.[m.id]).filter((v) => v != null));
+/* 우선순위 매트릭스의 두 축 — 6대 지표를 셋씩 묶은 평균 */
+export const ATTRACT_IDS = ["return", "appeal", "synergy"];        // 매력도: 기대수익 · 고객매력도 · 그룹 시너지
+export const EASE_IDS = ["stability", "liquidity", "feasibility"]; // 실행 용이성: 안정성 · 유동성 · 실행가능성
+export const groupScore = (d, ids) => { const v = ids.map((id) => d.metrics?.[id]); return v.every((x) => x != null) ? avg(v) : null; };

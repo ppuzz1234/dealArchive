@@ -1,6 +1,6 @@
 /* 앱 셸 — 사이드바 내비 · 상단 검색 · 담당자 선택(로그인 전 단계) · 테마 */
-import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { SCHEDULE_KINDS, ddayOf, fmtDday, fmtMD, parseYmd, sourcingNudge, upcomingEvent } from "../lib.js";
@@ -17,6 +17,9 @@ export default function Shell() {
   });
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
+  // 다른 화면으로 넘어가면 맨 위에서 시작한다 (대시보드 아래쪽에서 딜 아카이브로 갈 때 중간부터 보이지 않게). 뒤로·앞으로 가기는 브라우저가 복원하는 위치를 그대로 둔다
+  const navType = useNavigationType();
+  useLayoutEffect(() => { if (navType !== "POP") window.scrollTo(0, 0); }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const review = deals?.filter((d) => d.status === "review") || [];
   const pending = userId ? review.filter((d) => !d.my_grade).length : 0;
@@ -37,6 +40,7 @@ export default function Shell() {
         </div>
         <nav className="nav" aria-label="주 메뉴">
           <NavItem to="/" end icon="dash" label="대시보드" />
+          <NavItem to="/bi" icon="bi" label="Business Intelligence" />
           <NavItem to="/deals" icon="archive" label="딜 아카이브"><span className="count">{deals?.length ?? "–"}</span></NavItem>
           <div className="nav-label"><span>신규 딜 심사</span></div>
           <NavItem to="/review" icon="vote" label="심사 보드" className={pending > 0 ? "alert" : ""}

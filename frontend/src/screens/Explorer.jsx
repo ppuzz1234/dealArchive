@@ -1,11 +1,12 @@
 /* 딜 아카이브 탐색기 — 대분류 › 소분류 › 개별 딜 드릴다운.
+   왼쪽 고정 패널: 분류 맵(타일을 눌러 하위로) + 현재 범위의 6대 지표 평균 / 오른쪽: 가로형 딜 목록.
    상태는 URL 쿼리(cat, sub, q, grade, region, owner, status, view, sort)에 두어 공유·뒤로가기가 그대로 동작한다. */
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { GRADE_IDS, consensus, matchesSearch, metricAverages, scoreToGrade, avg } from "../lib.js";
-import { ChartCard, GradeLegend, Radar, TT, Treemap } from "../components/charts.jsx";
-import { DealCard, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
+import { GradeLegend, Radar, TT, Treemap } from "../components/charts.jsx";
+import { DealRow, Empty, Icon, Loading } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
 import SheetTable from "../components/SheetTable.jsx";
 
@@ -48,10 +49,10 @@ export default function Explorer() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
+      <div className="page-head ex-head">
+        <div className="ex-title">
           <h1>딜 아카이브</h1>
-          <div className="crumbs mt-8" aria-label="분류 경로">
+          <div className="crumbs" aria-label="분류 경로">
             <button onClick={() => set({ cat: "", sub: "" })} className={!cat ? "cur" : ""}>전체 {filtered.length}</button>
             {cat && <><Icon name="chevron" width={12} /><button onClick={() => set({ sub: "" })} className={!sub ? "cur" : ""}>{cat.name}</button></>}
             {sub && <><Icon name="chevron" width={12} /><span className="cur">{sub.name}</span></>}
@@ -65,9 +66,9 @@ export default function Explorer() {
         </div>
       </div>
 
-      {/* 표 보기: 분류 트리·차트를 접고 전체 폭으로 시트형 리스트를 펼친다 (분류는 필터의 드롭다운으로) */}
+      {/* 표 보기: 왼쪽 패널을 접고 전체 폭으로 시트형 리스트를 펼친다 (분류는 필터의 드롭다운으로) */}
       <div className={`explorer ${wide ? "wide wide-page" : ""}`}>
-        {!wide && <CategoryTree meta={meta} deals={filtered} cat={p.cat} sub={p.sub} onPick={(c, s) => set({ cat: c, sub: s })} />}
+        {!wide && <SidePanel meta={meta} all={filtered} cat={cat} sub={sub} onPick={(c, s) => set({ cat: c, sub: s })} />}
 
         <div className="grid" style={{ gap: 16, minWidth: 0 }}>
           <div className="filters">
@@ -103,12 +104,10 @@ export default function Explorer() {
             )}
           </div>
 
-          {!wide && <DrillViz meta={meta} all={filtered} cat={cat} sub={sub} onPick={(c, s) => set({ cat: c, sub: s })} />}
-
           {list.length === 0 ? (
             <div className="card"><Empty title="조건에 맞는 딜이 없습니다">필터를 줄이거나 다른 분류를 선택해 보세요</Empty></div>
           ) : view === "cards" ? (
-            <div className="deal-cards">{list.map((d) => <DealCard key={d.id} deal={d} />)}</div>
+            <div className="deal-rows">{list.map((d) => <DealRow key={d.id} deal={d} />)}</div>
           ) : (
             <SheetTable deals={list} />
           )}
@@ -118,113 +117,68 @@ export default function Explorer() {
   );
 }
 
-function CategoryTree({ meta, deals, cat, sub, onPick }) {
-  const [openSet, setOpenSet] = useState(() => new Set(cat ? [cat] : []));
-  const toggle = (id) => setOpenSet((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  // 트리맵·경로 등 트리 밖에서 분류가 바뀌면 해당 대분류를 펼친다 (이후 접기는 사용자가 자유롭게)
-  useEffect(() => { if (cat) setOpenSet((s) => (s.has(cat) ? s : new Set(s).add(cat))); }, [cat]);
-  // 대분류 행: 다른 분류면 선택하며 펼치고, 이미 선택된 분류를 다시 누르면 접기/펼치기
-  const pickCat = (id) => {
-    if (cat === id && !sub) return toggle(id);
-    onPick(id, "");
-    setOpenSet((s) => new Set(s).add(id));
-  };
-  return (
-    <nav className="card tree" aria-label="분류 체계">
-      <button className={!cat ? "on" : ""} onClick={() => onPick("", "")}>전체<span className="n">{deals.length}</span></button>
-      {meta.categories.map((c) => {
-        const n = deals.filter((d) => d.category === c.id).length;
-        const isOpen = openSet.has(c.id);
-        return (
-          <div key={c.id}>
-            <button className={cat === c.id && !sub ? "on" : ""} onClick={() => pickCat(c.id)}
-              aria-expanded={isOpen}>
-              <span className={`caret ${isOpen ? "open" : ""}`} onClick={(e) => { e.stopPropagation(); toggle(c.id); }}><Icon name="chevron" width={14} /></span>
-              {c.name}<span className="n">{n}</span>
-            </button>
-            {/* 항상 렌더링하고 높이만 전환 — 접고 펼 때 부드럽게 움직인다 */}
-            <div className={`subs ${isOpen ? "open" : ""}`}>
-              <div>
-                {c.subs.map((s) => {
-                  const sn = deals.filter((d) => d.category === c.id && d.subcategory === s.id).length;
-                  return (
-                    <button key={s.id} className={`sub ${sub === s.id ? "on" : ""}`} onClick={() => onPick(c.id, s.id)}>
-                      {s.name}<span className="n">{sn}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </nav>
-  );
-}
+/* 왼쪽 고정 패널 — 위: 분류 맵(전체 → 대분류 → 소분류로 타일을 눌러 이동, '상위'로 되돌아감) / 아래: 현재 범위의 6대 지표 평균 */
+const SIDE_REST = 602; // 창 높이에서 분류 맵 차트를 뺀 나머지(px) — 패널 위쪽 영역 + 맵 타일 머리 + 지표 타일 + 여백
 
-/* 현재 레벨의 시각화 — 전체: 대분류 트리맵 / 대분류: 소분류 트리맵 + 지표 비교 / 소분류: 지표 비교 */
-function DrillViz({ meta, all, cat, sub, onPick }) {
-  const groupTile = (key, label, list, onSel) => {
+function SidePanel({ meta, all, cat, sub, onPick }) {
+  const tile = (key, label, list, onSel, action) => {
     const s = avg(list.map((d) => d.avg_score).filter((v) => v != null));
+    // 면적은 딜 수의 제곱근 비율 — 딜이 많은 분류가 자리를 독차지하지 않아 작은 분류도 이름 전체가 들어간다
     return {
-      key, label, value: list.length, grade: scoreToGrade(s), onSel,
-      sub: `${list.length}건 · 평균 ${scoreToGrade(s) || "-"}`,
-      tooltip: <TT title={label} rows={[["딜 수", `${list.length}건`], ["평균 점수", s ? `${s.toFixed(2)} / 4` : "-"], ["클릭", "하위로 이동"]]} />,
+      key, label, value: list.length, weight: Math.sqrt(list.length), grade: scoreToGrade(s), onSel,
+      tooltip: <TT title={label} rows={[["딜 수", `${list.length}건`], ["평균 점수", s ? `${s.toFixed(2)} / 4` : "-"], ["클릭", action]]} />,
     };
   };
 
-  if (!cat) {
-    const items = meta.categories.map((c) => groupTile(c.id, c.name, all.filter((d) => d.category === c.id), () => onPick(c.id, "")));
-    return (
-      <ChartCard title="대분류" hint="면적 = 딜 수 · 색 = 합의 등급 · 클릭해서 소분류로" legend={<GradeLegend />}>
-        <Treemap height={260} items={items} onSelect={(t) => t.onSel()} />
-      </ChartCard>
-    );
-  }
+  // 분류 맵 높이 — 두 타일이 화면 높이에 딱 들어가도록 창 높이에서 나머지(상단 바·지표 타일·여백)를 뺀다. FHD에서 약 400px
+  const [vh, setVh] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const on = () => setVh(window.innerHeight);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  const mapH = Math.max(200, Math.min(440, vh - SIDE_REST));
 
-  const catDeals = all.filter((d) => d.category === cat.id);
+  const catDeals = cat ? all.filter((d) => d.category === cat.id) : all;
   const scope = sub ? catDeals.filter((d) => d.subcategory === sub.id) : catDeals;
-  const base = sub ? catDeals : all;
-  const series = [
+  // 전체: 대분류 타일 / 대분류 안: 소분류 타일(선택한 소분류는 강조, 다시 누르면 선택 해제)
+  const items = cat
+    ? cat.subs.map((s) => tile(s.id, s.name, catDeals.filter((d) => d.subcategory === s.id),
+        () => onPick(cat.id, sub?.id === s.id ? "" : s.id), sub?.id === s.id ? "선택 해제" : "이 소분류만 보기"))
+    : meta.categories.map((c) => tile(c.id, c.name, all.filter((d) => d.category === c.id), () => onPick(c.id, ""), "소분류로 이동"));
+
+  const series = cat ? [
     { name: sub ? sub.name : cat.name, values: metricAverages(meta, scope), color: "var(--s1)" },
-    { name: sub ? `${cat.name} 평균` : "전체 평균", values: metricAverages(meta, base), color: "var(--s2)" },
-  ];
-  const radar = (
-    <ChartCard title="6대 지표 평균" hint={`${scope.length}건 기준`}
-      legend={series.map((s) => <span key={s.name}><i className="line" style={{ background: s.color }} />{s.name}</span>)}
-      table={{ columns: ["지표", series[0].name, series[1].name], rows: meta.metrics.map((m) => [m.name, series[0].values[m.id]?.toFixed(1), series[1].values[m.id]?.toFixed(1)]) }}>
-      <Radar metrics={meta.metrics} series={series} size={300} />
-    </ChartCard>
-  );
+    { name: sub ? `${cat.name} 평균` : "전체 평균", values: metricAverages(meta, sub ? catDeals : all), color: "var(--s2)" },
+  ] : [{ name: "전체 평균", values: metricAverages(meta, all), color: "var(--s1)" }];
 
-  if (sub) return <div className="grid g-2">{radar}<SubSummary scope={scope} cat={cat} sub={sub} /></div>;
-
-  const items = cat.subs.map((s) => groupTile(s.id, s.name, catDeals.filter((d) => d.subcategory === s.id), () => onPick(cat.id, s.id)));
   return (
-    <div className="grid g-2">
-      <ChartCard title={`${cat.name} › 소분류`} hint={cat.desc} legend={<GradeLegend />}>
-        <Treemap height={300} items={items} onSelect={(t) => t.onSel()} />
-      </ChartCard>
-      {radar}
-    </div>
-  );
-}
-
-function SubSummary({ scope, cat, sub }) {
-  const nav = useNavigate();
-  return (
-    <section className="card">
-      <div className="card-head"><h3>{sub.name}</h3><span className="hint">{cat.name}</span></div>
-      <div className="card-body activity">
-        {scope.length === 0 && <Empty title="딜 없음" />}
-        {[...scope].sort(SORTS.score.fn).map((d) => (
-          <button key={d.id} className="act" style={{ border: 0, borderTop: "1px solid var(--line)", background: "none", textAlign: "left", cursor: "pointer", alignItems: "center" }}
-            onClick={() => nav(`/deals/${d.id}`)}>
-            <Grade g={consensus(d)} />
-            <div style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{d.name}</div><div className="muted" style={{ fontSize: 12 }}>{d.owner_name} · {d.region || "-"} · {d.vote_count}표</div></div>
+    <aside className="ex-side" aria-label="분류 맵과 지표 평균">
+      <section className="card">
+        <div className="card-head">
+          <h3 className="ellipsis">{cat ? cat.name : "분류 맵"}</h3>
+          <span className="hint">{cat ? "소분류" : "대분류"}</span>
+          {/* 전체 화면에서도 자리를 차지하게 두어(숨김) 단계가 바뀌어도 타일 크기가 변하지 않는다 */}
+          <button className="btn ghost sm right" style={{ visibility: cat ? "visible" : "hidden" }} tabIndex={cat ? 0 : -1} aria-hidden={!cat}
+            onClick={() => cat && (sub ? onPick(cat.id, "") : onPick("", ""))}>
+            <Icon name="back" width={13} /> 뒤로
           </button>
-        ))}
-      </div>
-    </section>
+        </div>
+        <div className="card-body">
+          <div className="legend"><GradeLegend /></div>
+          {items.some((i) => i.value > 0)
+            ? <Treemap dense wrap height={mapH} items={items} active={sub?.id ?? null} onSelect={(t) => t.onSel()} />
+            : <Empty title="딜 없음">필터를 줄여 보세요</Empty>}
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-head"><h3>6대 지표 평균</h3><span className="hint">{scope.length}건 기준</span></div>
+        <div className="card-body">
+          <div className="legend">{series.map((s) => <span key={s.name}><i className="line" style={{ background: s.color }} />{s.name}</span>)}</div>
+          <div className="radar-fit"><Radar metrics={meta.metrics} series={series} size={224} /></div>
+        </div>
+      </section>
+    </aside>
   );
 }

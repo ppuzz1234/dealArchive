@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { GRADE_IDS, catName, consensus, fmtAgo, fmtDate, fmtSize, gradeDist, metricAverages, splitCases } from "../lib.js";
 import { ChartCard, GradeSplitBar, Radar } from "../components/charts.jsx";
 import { Avatar, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
+import { PlanView, SlidesButton } from "../components/Slides.jsx";
 
 export default function DealDetail() {
   const { id } = useParams();
@@ -100,6 +101,16 @@ export default function DealDetail() {
             <Sec title="순위 선정 사유" body={deal.grade_reason} />
             <Sec title="검토 필요 사항 (Next)" body={deal.next_action} />
           </section>
+
+          {deal.plan && (
+            <section className="card">
+              <div className="card-head">
+                <h3>상품화 방안</h3><span className="hint">슬라이드 2쪽{deal.plan.label ? ` · ${deal.plan.label}` : ""}</span>
+                <div className="right"><SlidesButton slides={deal.slides} name={deal.name} /></div>
+              </div>
+              <div className="card-body"><PlanView plan={deal.plan} /></div>
+            </section>
+          )}
 
           <QA deal={deal} isOwner={isOwner} onChange={refresh} />
           <Files deal={deal} isOwner={isOwner} onChange={refresh} />
@@ -197,7 +208,8 @@ function VotePanel({ deal, onChange }) {
               내 등급은 다른 담당자에게 아직 '?'로 보입니다 — {deal.reveal_min - deal.peer_votes}명 더 투표하면 공개 (현재 {deal.peer_votes}/{deal.reveal_min})
             </p>
           )}
-          {deal.votes.map((v) => (
+          {/* 담당자 표는 항상 맨 위, 나머지는 최근 순 그대로 */}
+          {[...deal.votes.filter((v) => v.user_id === deal.owner_id), ...deal.votes.filter((v) => v.user_id !== deal.owner_id)].map((v) => (
             <div className="voter" key={v.id}>
               <Avatar name={v.user_name} />
               <div style={{ minWidth: 0 }}>

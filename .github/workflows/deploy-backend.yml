@@ -1,5 +1,7 @@
-# 백엔드 자동 배포 1단계 — main에 push되면 Docker 이미지를 빌드해 ghcr.io에 업로드.
-# 2단계(NAS의 Watchtower가 새 이미지를 감지해 자동 교체)는 deploy/nas/docker-compose.yml 참고.
+# 백엔드 자동 배포 — main에 push되면 Docker 이미지를 빌드해 올리고 배포한다.
+#  - 항상: ghcr.io 에 업로드 (NAS 를 쓸 경우 Watchtower 가 감지해 교체 — deploy/nas/README.md)
+#  - 저장소 변수 GCP_PROJECT_ID 가 있으면: Google Artifact Registry 에도 올리고 Cloud Run 에 배포 — deploy/cloud/README.md
+#    (변수를 넣기 전에는 Cloud Run 단계가 모두 건너뛰어진다)
 name: deploy-backend
 
 on:
@@ -9,12 +11,17 @@ on:
       - "backend/**"
       - ".github/workflows/deploy-backend.yml"
 
+env:
+  GCP_REGION: ${{ vars.GCP_REGION || 'asia-northeast3' }}   # 서울 — Supabase(서울)와 같은 지역
+  GCP_SERVICE: ${{ vars.GCP_SERVICE || 'dealarchive-api' }}
+
 jobs:
   build-push:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write # ghcr.io 업로드 권한 (기본 GITHUB_TOKEN 사용 — 별도 시크릿 불필요)
+      id-token: write # Google Cloud 키 없는 인증(Workload Identity Federation)
     steps:
       - uses: actions/checkout@v4
 
@@ -25,13 +32,48 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # ghcr.io 이미지 이름은 소문자만 허용 (저장소명 DealArchive → dealarchive)
-      - name: Set lowercase image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-backend" >> "$GITHUB_ENV"
+      - name: Set image names
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}-backend"
+          {
+            echo "TAGS<<EOF"
+            echo "${IMAGE}:latest"
+            echo "${IMAGE}:${GITHUB_SHA}"
+            if [ -n "${{ vars.GCP_PROJECT_ID }}" ]; then
+              echo "${GCP_REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/dealarchive/backend:${GITHUB_SHA}"
+            fi
+            echo "EOF"
+            echo "GCP_IMAGE=${GCP_REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/dealarchive/backend:${GITHUB_SHA}"
+          } >> "$GITHUB_ENV"
+
+      - name: Google Cloud 인증
+        id: gcp
+        if: vars.GCP_PROJECT_ID != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+
+      - name: Artifact Registry 로그인
+        if: vars.GCP_PROJECT_ID != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.gcp.outputs.access_token }}
 
       - uses: docker/build-push-action@v6
         with:
           context: backend
           push: true
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:${{ github.sha }}
+          tags: ${{ env.TAGS }}
+
+      # 이미지만 교체한다 — 환경변수(DATABASE_URL 등)와 인스턴스 설정은 Cloud Run 에 넣어 둔 값이 그대로 유지된다
+      - name: Cloud Run 배포
+        if: vars.GCP_PROJECT_ID != ''
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.GCP_SERVICE }}
+          region: ${{ env.GCP_REGION }}
+          image: ${{ env.GCP_IMAGE }}

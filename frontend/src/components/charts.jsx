@@ -64,23 +64,36 @@ function barPath(x, y, w, h, r = 4, roundEnd = true) {
 // ---------- 차트 카드 (제목 · 범례 · 표 보기) ----------
 export function ChartCard({ title, hint, legend, table, right, children, className = "" }) {
   const [asTable, setAsTable] = useState(false);
+  // 표로 바꿔도 카드 크기가 그대로이도록, 전환 직전 카드 높이를 고정한다. 표는 카드 안 남는 자리를 다 쓰고, 그보다 길면 그 안에서 스크롤
+  const cardRef = useRef(null);
+  const [cardH, setCardH] = useState(null);
+  const toggle = () => {
+    if (!asTable) setCardH(cardRef.current?.offsetHeight || null);
+    setAsTable((v) => !v);
+  };
   return (
-    <section className={`card ${className}`}>
+    <section ref={cardRef} className={`card ${asTable ? "as-table" : ""} ${className}`} style={asTable && cardH ? { height: cardH } : undefined}>
       <div className="card-head">
         <h3>{title}</h3>
         {hint && <span className="hint">{hint}</span>}
         <div className="right row">
           {right}
           {table && (
-            <button className="btn ghost sm" onClick={() => setAsTable((v) => !v)} aria-pressed={asTable}>
+            <button className="btn ghost sm view-toggle" onClick={toggle} aria-pressed={asTable}>
               {asTable ? "차트로 보기" : "표로 보기"}
             </button>
           )}
         </div>
       </div>
       <div className="card-body">
-        {legend && !asTable && <div className="legend mb-16">{legend}</div>}
-        {asTable ? <DataTable {...table} /> : children}
+        {asTable ? (
+          <div className="chart-table"><DataTable {...table} /></div>
+        ) : (
+          <>
+            {legend && <div className="legend mb-16">{legend}</div>}
+            {children}
+          </>
+        )}
       </div>
     </section>
   );
@@ -113,10 +126,11 @@ function worst(row, side) {
 }
 
 function squarify(items, x, y, w, h) {
-  const total = items.reduce((s, i) => s + i.value, 0);
+  const wt = (i) => i.weight ?? i.value; // 면적 기준 — weight 를 주면 딜 수 대신 그 값으로 나눈다
+  const total = items.reduce((s, i) => s + wt(i), 0);
   if (!total) return [];
   const scale = (w * h) / total;
-  let rest = [...items].sort((a, b) => b.value - a.value).map((i) => ({ ...i, area: i.value * scale }));
+  let rest = [...items].sort((a, b) => wt(b) - wt(a)).map((i) => ({ ...i, area: wt(i) * scale }));
   const out = [];
   while (rest.length) {
     const side = Math.min(w, h);
@@ -140,8 +154,9 @@ function squarify(items, x, y, w, h) {
   return out;
 }
 
-/* items: [{ key, label, value, grade, tooltip, sub }] — 면적 = value(딜 수), 색 = 합의 등급 */
-export function Treemap({ items, height = 300, onSelect }) {
+/* items: [{ key, label, value, weight?, grade, tooltip, sub }] — 면적 = weight ?? value(딜 수), 색 = grade (무슨 등급인지는 gradeLabel)
+   wrap: 이름을 자르지 않고 여러 줄로 모두 적는다(보조 문구는 생략) */
+export function Treemap({ items, height = 300, onSelect, gradeLabel = "합의 등급", dense = false, active = null, wrap = false }) {
   const [ref, w] = useSize();
   const tt = useTooltip();
   const tiles = w ? squarify(items.filter((i) => i.value > 0), 0, 0, w, height) : [];
@@ -159,16 +174,24 @@ export function Treemap({ items, height = 300, onSelect }) {
           {tiles.map((t) => {
             const gx = 2.5, gw = Math.max(0, t.w - 5), gh = Math.max(0, t.h - 5);
             const ink = `var(--g-ink-${gradeClass(t.grade).slice(2)})`;
-            const fitsName = gw > 64 && gh > 34;
-            const fitsSub = gw > 64 && gh > 54;
-            const fitsCount = gw > 44 && gh > 92; // 딜 수를 큰 숫자로 — 들어가면 보조 문구에서는 건수를 뺀다
+            // dense: 좁은 패널(아카이브 왼쪽)용 — 여백·글자를 줄여 작은 타일에도 이름이 들어가게
+            const px = dense ? 10 : 15, nameFs = dense ? 12.5 : 13.5, clipW = gw - (dense ? 16 : 26);
+            const fitsName = dense ? gw > 44 && gh > 28 : gw > 64 && gh > 34;
+            const fitsSub = dense ? gw > 58 && gh > 46 : gw > 64 && gh > 54;
+            const fitsCount = dense ? gw > 36 && gh > 76 : gw > 44 && gh > 92; // 딜 수를 큰 숫자로 — 들어가면 보조 문구에서는 건수를 뺀다
+            const dim = active != null && t.key !== active;
+            const lines = wrap ? wrapLabel(t.label, clipW, nameFs, Math.max(1, Math.floor((gh - 8) / WRAP_LH))) : null;
+            const showCount = lines ? gw > 30 && gh > lines.length * WRAP_LH + 40 : fitsCount;
+            if (!dense && !wrap) return <BigTile key={t.key} t={t} gw={gw} gh={gh} ink={ink} dim={dim} active={active} gradeLabel={gradeLabel} onSelect={onSelect} tt={tt} />;
             return (
               <g
                 key={t.key}
                 className="treemap-tile"
                 role="listitem"
                 tabIndex={0}
-                aria-label={`${t.label} ${t.value}건, 합의 등급 ${t.grade || "미평가"}`}
+                opacity={dim ? 0.4 : 1}
+                aria-current={active != null && !dim ? "true" : undefined}
+                aria-label={`${t.label} ${t.value}건, ${gradeLabel} ${t.grade || "미평가"}`}
                 onClick={() => onSelect?.(t)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(t); } }}
                 onMouseMove={(e) => tt.show(e, t.tooltip)}
@@ -176,19 +199,25 @@ export function Treemap({ items, height = 300, onSelect }) {
                 onFocus={(e) => tt.showAt(e.currentTarget, t.tooltip)}
                 onBlur={tt.hide}
               >
-                <rect x={t.x + gx} y={t.y + gx} width={gw} height={gh} rx={10} fill={t.grade ? gradeVar(t.grade) : "url(#tm-hatch)"} />
-                {fitsName && (
-                  <text x={t.x + 15} y={t.y + 27} style={{ fill: ink, fontWeight: 700, fontSize: 13.5 }}>
-                    {clip(t.label, gw - 26, 13.5)}
+                <rect x={t.x + gx} y={t.y + gx} width={gw} height={gh} rx={10} fill={t.grade ? gradeVar(t.grade) : "url(#tm-hatch)"}
+                  stroke={active != null && !dim ? "var(--txt)" : "none"} strokeWidth={2} />
+                {lines && (
+                  <text style={{ fill: ink, fontWeight: 700, fontSize: nameFs }}>
+                    {lines.map((l, i) => <tspan key={i} x={t.x + px} y={t.y + (dense ? 22 : 27) + i * WRAP_LH}>{l}</tspan>)}
                   </text>
                 )}
-                {fitsSub && (
-                  <text x={t.x + 15} y={t.y + 45} style={{ fill: ink, opacity: 0.8, fontSize: 11.5 }}>
-                    {clip((fitsCount && t.subShort) || (t.sub ?? `${t.value}건`), gw - 26, 11.5)}
+                {fitsName && !lines && (
+                  <text x={t.x + px} y={t.y + (dense ? 22 : 27)} style={{ fill: ink, fontWeight: 700, fontSize: nameFs }}>
+                    {clip(t.label, clipW, nameFs)}
                   </text>
                 )}
-                {fitsCount && (
-                  <text x={t.x + 15} y={t.y + gx + gh - 14} style={{ fill: ink, fontWeight: 800, fontSize: 26, letterSpacing: "-0.04em" }}>
+                {fitsSub && !lines && (
+                  <text x={t.x + px} y={t.y + (dense ? 38 : 45)} style={{ fill: ink, opacity: 0.8, fontSize: 11.5 }}>
+                    {clip((fitsCount && t.subShort) || (t.sub ?? `${t.value}건`), clipW, 11.5)}
+                  </text>
+                )}
+                {showCount && (
+                  <text x={t.x + px} y={t.y + gx + gh - (dense ? 10 : 14)} style={{ fill: ink, fontWeight: 800, fontSize: dense ? 21 : 26, letterSpacing: "-0.04em" }}>
                     {t.value}
                   </text>
                 )}
@@ -202,10 +231,82 @@ export function Treemap({ items, height = 300, onSelect }) {
   );
 }
 
+/* 넓은 트리맵(대시보드) 타일 — 제목을 크게, 자르지 않는다. 한 줄에 안 들어가면 줄을 바꾸고, 그래도 넘치면 글자를 한 단계씩 줄인다 */
+const BIG_FS = [16, 15, 14, 13, 12];
+function BigTile({ t, gw, gh, ink, dim, active, gradeLabel, onSelect, tt }) {
+  const px = gw < 110 ? 10 : 14, maxW = gw - 2 * px + 5; // 좁은 타일은 여백을 줄여 글자 자리를 더 준다
+  let fs = BIG_FS[BIG_FS.length - 1], lines = [];
+  // 1순위: 띄어쓰기·가운뎃점에서만 줄이 바뀌는 가장 큰 크기. 없으면 낱말 중간에서 나누더라도 들어가는 가장 큰 크기
+  const tries = BIG_FS.map((size) => {
+    const got = wrapLabel(t.label, maxW, size, 99, realW);
+    return { size, got, ok: got.length <= Math.min(3, Math.max(1, Math.floor((gh - 14) / (size + 3)))) };
+  });
+  const pick = tries.find((x) => x.ok && !x.got.hard && x.got.length <= 2) || tries.find((x) => x.ok && !x.got.hard) || tries.findLast((x) => x.ok) || tries[tries.length - 1];
+  fs = pick.size; lines = pick.got;
+  const lh = fs + 3, top = 12 + fs;
+  const nameEnd = top + (lines.length - 1) * lh;
+  const fits = gw > 40 && nameEnd + 6 <= gh;
+  const showCount = fits && gh - nameEnd > 62 && gw > 44;
+  const sub = (showCount && t.subShort) || (t.sub ?? `${t.value}건`);
+  const showSub = fits && gh - nameEnd > (showCount ? 62 : 24) && realW(sub, 12, 400) <= maxW;
+  return (
+    <g
+      className="treemap-tile" role="listitem" tabIndex={0} opacity={dim ? 0.4 : 1}
+      aria-label={`${t.label} ${t.value}건, ${gradeLabel} ${t.grade || "미평가"}`}
+      onClick={() => onSelect?.(t)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(t); } }}
+      onMouseMove={(e) => tt.show(e, t.tooltip)} onMouseLeave={tt.hide}
+      onFocus={(e) => tt.showAt(e.currentTarget, t.tooltip)} onBlur={tt.hide}
+    >
+      <rect x={t.x + 2.5} y={t.y + 2.5} width={gw} height={gh} rx={10} fill={t.grade ? gradeVar(t.grade) : "url(#tm-hatch)"}
+        stroke={active != null && !dim ? "var(--txt)" : "none"} strokeWidth={2} />
+      {fits && (
+        <text style={{ fill: ink, fontWeight: 700, fontSize: fs }}>
+          {lines.map((l, i) => <tspan key={i} x={t.x + px} y={t.y + top + i * lh}>{l}</tspan>)}
+        </text>
+      )}
+      {showSub && <text x={t.x + px} y={t.y + nameEnd + 18} style={{ fill: ink, opacity: 0.8, fontSize: 12 }}>{sub}</text>}
+      {showCount && <text x={t.x + px} y={t.y + 2.5 + gh - 14} style={{ fill: ink, fontWeight: 800, fontSize: 26, letterSpacing: "-0.04em" }}>{t.value}</text>}
+    </g>
+  );
+}
+
+/* 실제 글꼴로 잰 글자 폭 (캔버스). 잴 수 없으면 어림값 */
+let measureCtx;
+function realW(str, fs, weight = 700) {
+  try {
+    measureCtx ||= document.createElement("canvas").getContext("2d");
+    measureCtx.font = `${weight} ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+    return measureCtx.measureText(str).width + 1;
+  } catch { return estW(str, fs); }
+}
+
+/* 대략적인 글자 폭 */
+const estW = (str, fs) => [...str].reduce((a, ch) => a + (/[ㄱ-힣]/.test(ch) ? fs * 0.98 : fs * 0.58), 0);
+const WRAP_LH = 15;
+
+/* 라벨을 자르지 않고 여러 줄로 — 띄어쓰기·가운뎃점에서 먼저 나누고, 그래도 넘치는 조각은 글자 단위로 나눈다 */
+function wrapLabel(text, maxW, fs, maxLines, measure = estW) {
+  const lines = [];
+  let cur = "";
+  const push = () => { if (cur.trim()) lines.push(cur.trim()); cur = ""; };
+  for (const tok of String(text).split(/(?<=[· /])/)) {
+    if (measure((cur + tok).trimEnd(), fs) <= maxW) { cur += tok; continue; }
+    push();
+    for (const ch of tok) {
+      if (cur && measure(cur + ch, fs) > maxW) { push(); lines.hard = true; } // 낱말 중간에서 나눔
+      cur += ch;
+    }
+  }
+  push();
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + "…"; }
+  return lines;
+}
+
 /* 대략적인 글자 폭으로 라벨을 잘라 타일 밖으로 넘치지 않게 */
 function clip(text, maxW, fs) {
   const s = String(text);
-  const est = (str) => [...str].reduce((a, ch) => a + (/[ㄱ-힣]/.test(ch) ? fs * 0.98 : fs * 0.58), 0);
+  const est = (str) => estW(str, fs);
   if (est(s) <= maxW) return s;
   let out = s;
   while (out.length > 1 && est(out + "…") > maxW) out = out.slice(0, -1);

@@ -1,13 +1,16 @@
 /* 딜 등록 / 편집 — 이력서처럼 정해진 항목을 채우면 구조화된 데이터로 축적된다.
    신규 등록 시 작성 중 내용은 브라우저에 자동 보관(새로고침해도 유지)되고,
-   '임시저장'을 누르면 상품명으로 목록에 남아 왼쪽 단계 목록 아래에서 다시 열 수 있다(이 브라우저에만 저장, 첨부 파일 제외). */
+   '임시저장'을 누르면 상품명으로 목록에 남아 왼쪽 단계 목록 아래에서 다시 열 수 있다(이 브라우저에만 저장, 첨부 파일 제외).
+   '슬라이드 업로드'에 딜 심사 노트(.pptx, 딜 1건 = 2장)를 넣으면 장표를 읽어 딜마다 임시저장 항목을 만든다(slides.js). */
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { GRADE_IDS, fmtSize, splitCases } from "../lib.js";
 import { Radar } from "../components/charts.jsx";
-import { Icon, Loading } from "../components/ui.jsx";
+import { Icon, Loading, Modal } from "../components/ui.jsx";
+import { PlanView, SlidesButton } from "../components/Slides.jsx";
+import { readDeals } from "../slides.js";
 import Select from "../components/Select.jsx";
 
 const DRAFT_KEY = "da.draft";     // 작성 중인 화면 그대로(자동)
@@ -18,6 +21,7 @@ const EMPTY = {
   summary: "", structure: "", cases_overseas: "", cases_domestic: "",
   target_return: "", horizon: "", liquidity_terms: "", min_ticket: "",
   risks: "", next_action: "", grade: "", grade_reason: "", metrics: {},
+  plan: null, slides: null,       // 슬라이드 업로드로 들어온 상품화 방안(2쪽 요약) · 원본 슬라이드 도형
 };
 
 const fromDeal = (d) => {
@@ -49,6 +53,11 @@ export default function DealForm() {
   const [drafts, setDrafts] = useState(readDrafts);
   const [saving, setSaving] = useState(false);
   const fileInput = useRef(null);
+  const slideInput = useRef(null);
+  const [slideOver, setSlideOver] = useState(false);
+  const [slideBusy, setSlideBusy] = useState(false);
+  const [slideAsk, setSlideAsk] = useState(null); // 기존 임시저장을 지울지 묻는 동안 들고 있는 파일
+  const [useAi, setUseAi] = useState(false);
 
   useEffect(() => { if (isEdit) api.deal(id).then((d) => setF(fromDeal(d))).catch((e) => toast(e.message, "error")); }, [id, isEdit, toast]);
   useEffect(() => { if (!isEdit && f) writeDraft(f); }, [f, isEdit]);
@@ -85,6 +94,7 @@ export default function DealForm() {
       risks: f.risks, next_action: f.next_action, grade_reason: f.grade_reason,
       tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
       metrics: f.metrics,
+      plan: f.plan, slides: f.plan ? f.slides : null,
       ...(!isEdit && f.grade ? { grade: f.grade } : {}),
     };
     setSaving(true);
@@ -130,6 +140,48 @@ export default function DealForm() {
     if (d.id === f.draft_id) setF((x) => ({ ...x, draft_id: "" }));
   };
 
+  // ---------- 슬라이드 업로드 ----------
+  const pickSlide = (file) => {
+    if (!file || slideBusy) return;
+    const ext = file.name.split(".").pop().toLowerCase();
+    if (ext !== "pptx") {
+      toast(ext === "ppt" || ext === "pdf" ? `.${ext} 파일은 읽을 수 없습니다. PowerPoint에서 .pptx 로 저장해 올려 주세요` : "PowerPoint(.pptx) 파일만 올릴 수 있습니다", "error");
+      return;
+    }
+    if (drafts.length || dirty) setSlideAsk(file); else loadSlide(file);
+  };
+  const loadSlide = async (file) => {
+    setSlideAsk(null);
+    setSlideBusy(true);
+    try {
+      const deals = await readDeals(file);
+      if (!deals.length) { toast("슬라이드에서 딜을 찾지 못했습니다. 딜 심사 노트 양식(딜 1건 = 2장)인지 확인해 주세요", "error"); return; }
+      let aiFailed = 0;
+      if (useAi && meta.ai_fill) {
+        for (const d of deals) {
+          try {
+            const s = await api.slideSuggest(d.text);
+            d.fields = { ...d.fields, ...Object.fromEntries(Object.entries(s).filter(([k, v]) => k !== "tags" && v && !d.fields[k])), tags: (s.tags || []).join(", ") };
+          } catch { aiFailed++; }
+        }
+      }
+      const now = Date.now();
+      const items = deals.map((d, i) => {
+        const did = `${now}-s${i}`;
+        return { id: did, name: d.fields.name, saved_at: new Date(now).toISOString(), data: { ...EMPTY, ...d.fields, plan: d.plan, slides: d.slides, draft_id: did } };
+      });
+      if (!putDrafts(items)) { toast("브라우저 저장 공간을 쓸 수 없어 임시저장 목록을 만들지 못했습니다", "error"); return; }
+      setF(items[0].data);
+      setFiles([]);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      toast(`슬라이드에서 딜 ${items.length}건을 불러왔습니다${aiFailed ? ` (AI 추천 ${aiFailed}건 실패)` : ""} — 분류·평가를 채운 뒤 등록하세요`);
+    } catch (e) {
+      toast(`슬라이드를 읽지 못했습니다: ${e.message}`, "error");
+    } finally {
+      setSlideBusy(false);
+    }
+  };
+
   const resetDraft = () => {
     if (dirty && !confirm("임시저장하지 않은 내용은 사라집니다. 새로 쓸까요?")) return;
     writeDraft(null); setF({ ...EMPTY }); setFiles([]);
@@ -155,6 +207,27 @@ export default function DealForm() {
             </a>
           ))}
         </nav>
+        {!isEdit && (
+          <section className="card slide-up" aria-label="슬라이드 업로드">
+            <h6>슬라이드 업로드</h6>
+            <div className={`dropzone ${slideOver ? "over" : ""}`} role="button" tabIndex={0} aria-busy={slideBusy}
+              onClick={() => slideInput.current?.click()}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), slideInput.current?.click())}
+              onDragOver={(e) => { e.preventDefault(); setSlideOver(true); }}
+              onDragLeave={() => setSlideOver(false)}
+              onDrop={(e) => { e.preventDefault(); setSlideOver(false); pickSlide(e.dataTransfer.files[0]); }}>
+              <Icon name="clip" width={15} style={{ verticalAlign: "-3px" }} /> {slideBusy ? "읽는 중…" : "pptx 를 끌어다 놓거나 클릭"}
+            </div>
+            <input ref={slideInput} type="file" accept=".pptx,.ppt,.pdf" hidden onChange={(e) => { pickSlide(e.target.files[0]); e.target.value = ""; }} />
+            <p className="none">딜 심사 노트(딜 1건 = 2장)를 읽어 딜마다 임시저장 항목을 만듭니다.</p>
+            {meta.ai_fill && (
+              <label className="ai-opt" title="슬라이드 글 내용이 Anthropic API로 전송됩니다">
+                <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
+                <span>AI로 분류·지역·태그 추천 <em>(내용이 외부 API로 전송됨)</em></span>
+              </label>
+            )}
+          </section>
+        )}
         {!isEdit && (
           <section className="card drafts" aria-label="임시저장 목록">
             <h6>임시저장 <span>{drafts.length}</span></h6>
@@ -269,6 +342,18 @@ export default function DealForm() {
             </div>
           </section>
 
+          {f.plan && (
+            <section className="form-sec" id="sec-plan">
+              <div className="row">
+                <h3 style={{ flex: 1 }}>상품화 방안</h3>
+                <SlidesButton slides={f.slides} name={f.name} />
+                <button type="button" className="btn ghost sm" onClick={() => confirm("슬라이드에서 불러온 상품화 방안과 원본 슬라이드를 이 딜에서 뺄까요?") && setF((x) => ({ ...x, plan: null, slides: null }))}>빼기</button>
+              </div>
+              <p className="desc">슬라이드 2쪽에서 불러온 내용입니다. 등록하면 딜 상세에 그대로 표시됩니다{f.plan.file ? ` · ${f.plan.file}` : ""}</p>
+              <PlanView plan={f.plan} />
+            </section>
+          )}
+
           {!isEdit && (
             <section className="form-sec" id="sec-files">
               <h3>6. 첨부 자료</h3>
@@ -299,6 +384,18 @@ export default function DealForm() {
           </div>
         </div>
       </div>
+      {slideAsk && (
+        <Modal title="슬라이드를 불러올까요?" onClose={() => setSlideAsk(null)}
+          footer={<><button type="button" className="btn" onClick={() => setSlideAsk(null)}>아니오</button><button type="button" className="btn primary" onClick={() => loadSlide(slideAsk)}>예, 불러오기</button></>}>
+          <p>
+            <b>{slideAsk.name}</b> 을(를) 불러오면
+            {drafts.length > 0 && <> 기존 임시저장 <b>{drafts.length}건이 모두 삭제</b>되고</>}
+            {drafts.length > 0 && dirty && ","}
+            {dirty && <> 지금 작성 중인 내용이 사라지고</>}
+            {" "}슬라이드의 딜로 임시저장 목록을 다시 만듭니다.
+          </p>
+        </Modal>
+      )}
     </form>
   );
 }

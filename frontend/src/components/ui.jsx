@@ -5,14 +5,14 @@ import { useApp } from "../context.jsx";
 import { catName, consensus, gradeClass, fmtDate } from "../lib.js";
 import { Radar } from "./charts.jsx";
 import {
-  CalendarCheck, CaretDown, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
+  CalendarCheck, CaretDown, ChartScatter, X, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
   LinkSimple, List, MagnifyingGlass, Moon, Newspaper, Paperclip, PencilSimple, Sun, Trash, Vault,
 } from "@phosphor-icons/react";
 
 /* 아이콘 — Phosphor. 화면 코드는 이름으로만 쓰고, 어떤 그림인지는 여기서만 정한다.
    메뉴 아이콘은 딜/금융 성격의 세트(원형 차트 · 금고 · 의사봉 · 악수 · 신문 · 사원증 · 달력 체크). */
 const ICONS = {
-  dash: ChartPieSlice, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck,
+  dash: ChartPieSlice, bi: ChartScatter, close: X, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck,
   search: MagnifyingGlass, menu: List, chevron: CaretRight, back: CaretLeft, down: CaretDown, check: Check, edit: PencilSimple, trash: Trash,
   file: FileText, sun: Sun, moon: Moon, link: LinkSimple, msg: ChatCircleText, clip: Paperclip,
 };
@@ -61,7 +61,41 @@ export function DealCard({ deal }) {
   );
 }
 
-export function Modal({ title, onClose, children, footer }) {
+/* 가로형 딜 행 — 넓은 목록에서 한 줄에 딜 하나: 지표 육각형 · 이름/요약 · 담당자/지역/비히클 · 상태/투표 · 담당자 등급.
+   담당자 등급은 공개 규칙(다른 담당자 3명 이상 투표)을 따르며, 공개 전에는 '?' 로 보인다 */
+export function DealRow({ deal }) {
+  const { meta } = useApp();
+  const fact = (label, v, cls = "") => (
+    <div className={`fact ${cls}`}><small>{label}</small><span className="ellipsis" title={v || undefined}>{v || "-"}</span></div>
+  );
+  return (
+    <Link to={`/deals/${deal.id}`} className="card deal-row">
+      <div className="radar">
+        <Radar metrics={meta.metrics} series={[{ name: deal.name, values: deal.metrics, color: "var(--s1)" }]} size={64} mini />
+      </div>
+      <div className="main">
+        <div className="path">{catName(meta, deal.category)} › {catName(meta, deal.category, deal.subcategory)}</div>
+        <h4 className="ellipsis">{deal.name}</h4>
+        <p className="desc">{deal.summary}</p>
+      </div>
+      <div className="facts">
+        {fact("담당자", deal.owner_name)}
+        {fact("지역", deal.region)}
+        {fact("비히클", deal.vehicle, "wide")}
+      </div>
+      <div className="end">
+        <span className="row" style={{ gap: 5 }}><span className={`status-dot ${deal.status}`} />{deal.status === "review" ? "심사중" : "아카이브"}</span>
+        <span className="row" style={{ gap: 6 }}>
+          <span>{deal.vote_count}표</span>
+          {deal.open_questions > 0 && <span className="chip warn" title="미답변 질문">Q {deal.open_questions}</span>}
+        </span>
+      </div>
+      <Grade g={deal.owner_grade} lg hidden={deal.self_hidden} title="담당자 등급" />
+    </Link>
+  );
+}
+
+export function Modal({ title, onClose, children, footer, wide = false }) {
   useEffect(() => {
     const k = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -69,8 +103,8 @@ export function Modal({ title, onClose, children, footer }) {
   }, [onClose]);
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="mh"><h3>{title}</h3><button className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={onClose} aria-label="닫기">✕</button></div>
+      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="mh"><h3>{title}</h3><button type="button" className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={onClose} aria-label="닫기">✕</button></div>
         <div className="mb">{children}</div>
         {footer && <div className="mf">{footer}</div>}
       </div>

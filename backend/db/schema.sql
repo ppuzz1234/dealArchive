@@ -74,7 +74,12 @@ create table if not exists answers (
 
 -- 질문·답변 수정 시각(작성자가 수정하면 기록 → 화면에 '수정됨' 표시)
 alter table questions add column if not exists edited_at timestamptz;
+-- 슬라이드 업로드로 등록한 딜: 2쪽(상품화 방안) 요약과 원본 슬라이드 도형 데이터(화면에서 다시 그리는 용도)
+alter table deals add column if not exists plan   jsonb;
+alter table deals add column if not exists slides jsonb;
 alter table answers   add column if not exists edited_at timestamptz;
+-- 사업 단계(BI 파이프라인): selected | structuring | launched | hold. null 이면 등록 상태(status)를 따른다 — taxonomy.js STAGES
+alter table deals add column if not exists stage text;
 
 -- 첨부파일 — 소규모 팀 사용 기준으로 DB(bytea)에 보관(별도 스토리지 불필요)
 create table if not exists attachments (

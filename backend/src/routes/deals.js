@@ -4,7 +4,7 @@ import { query, db } from "../db.js";
 import { wrap, HttpError, currentUserId, requireUser, clean } from "../lib/http.js";
 import { similarDeals } from "../lib/similarity.js";
 import { maskDeal } from "../lib/visibility.js";
-import { METRICS, GRADES, STATUSES, isValidCategory, REGIONS } from "../taxonomy.js";
+import { METRICS, GRADES, STATUSES, STAGES, isValidCategory, REGIONS, scoreToGrade } from "../taxonomy.js";
 
 const r = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 10 } });
@@ -19,7 +19,7 @@ const PEER_VOTES_SQL = `(select count(*) from votes v where v.deal_id = d.id and
 const DEAL_SELECT = `
   select d.id, d.no, d.name, d.summary, d.structure, d.cases, d.risks, d.category, d.subcategory, d.region,
          d.vehicle, d.sourcing_model, d.target_return, d.horizon, d.liquidity_terms, d.min_ticket,
-         d.grade_reason, d.next_action, d.tags, d.metrics, d.metrics_estimated, d.status, d.owner_id,
+         d.grade_reason, d.next_action, d.tags, d.metrics, d.metrics_estimated, d.status, d.stage, d.owner_id,
          to_char(d.review_date, 'YYYY-MM-DD') as review_date, d.created_at, d.updated_at,
          u.name as owner_name,
          (select count(*) from votes v where v.deal_id = d.id)::int as vote_count,
@@ -34,18 +34,31 @@ const DEAL_SELECT = `
          (select count(*) from attachments a where a.deal_id = d.id)::int as attachment_count
     from deals d left join users u on u.id = d.owner_id`;
 
+/* 단건에는 상품화 방안(plan)·원본 슬라이드(slides)를 붙인다 — 크기가 커서 목록(DEAL_SELECT)에는 싣지 않는다 */
 async function loadDeal(id, userId) {
   const { rows } = await query(`${DEAL_SELECT} where d.id = $2`, [userId, id]);
   if (!rows[0]) throw new HttpError(404, "딜을 찾을 수 없습니다");
-  return maskDeal(rows[0], userId);
+  const extra = await query("select plan, slides from deals where id = $1", [id]);
+  return { ...maskDeal(rows[0], userId), plan: extra.rows[0]?.plan ?? null, slides: extra.rows[0]?.slides ?? null };
 }
 
 /* 입력 정리 — 화면 양식(resume형)의 필드만 허용 */
 const TEXT_FIELDS = ["name", "summary", "structure", "cases", "risks", "region", "vehicle", "sourcing_model",
   "target_return", "horizon", "liquidity_terms", "min_ticket", "grade_reason", "next_action"];
 
+/* 슬라이드에서 읽어 온 JSON(상품화 방안 · 원본 슬라이드 도형) — 형태와 크기만 확인한다 */
+const JSON_FIELDS = { plan: 60_000, slides: 900_000 };
+function jsonField(name, v) {
+  if (v == null) return null;
+  const ok = name === "slides" ? Array.isArray(v) && v.length <= 4 && v.every((s) => s && Array.isArray(s.items)) : typeof v === "object" && !Array.isArray(v);
+  const text = ok ? JSON.stringify(v) : "";
+  if (!ok || text.length > JSON_FIELDS[name]) throw new HttpError(400, name === "plan" ? "상품화 방안 형식이 올바르지 않습니다" : "원본 슬라이드 데이터가 올바르지 않거나 너무 큽니다");
+  return text;
+}
+
 function normalize(body, { partial }) {
   const out = {};
+  for (const f of Object.keys(JSON_FIELDS)) if (f in body) out[f] = jsonField(f, body[f]);
   for (const f of TEXT_FIELDS) if (!partial || f in body) out[f] = clean(body[f]);
   if (!partial || "category" in body || "subcategory" in body) {
     if (!isValidCategory(body.category, body.subcategory)) throw new HttpError(400, "분류(대분류/소분류)가 올바르지 않습니다");
@@ -68,6 +81,12 @@ function normalize(body, { partial }) {
     if (!STATUSES.some((s) => s.id === body.status)) throw new HttpError(400, "상태 값이 올바르지 않습니다");
     out.status = body.status;
   }
+  // 사업 단계(BI 파이프라인) — 사람이 지정하는 단계만 받는다. 비우면(null) 등록 상태를 따른다
+  if ("stage" in body) {
+    const st = clean(body.stage) || null;
+    if (st && !STAGES.some((s) => s.id === st && s.manual)) throw new HttpError(400, "단계 값이 올바르지 않습니다");
+    out.stage = st;
+  }
   if ("review_date" in body) out.review_date = clean(body.review_date);
   if (!partial && !out.name) throw new HttpError(400, "상품명은 필수입니다");
   if (partial && "name" in out && !out.name) throw new HttpError(400, "상품명은 비울 수 없습니다");
@@ -84,6 +103,18 @@ r.get("/", wrap(async (req, res) => {
   if (req.query.status) { params.push(req.query.status); where = ` where d.status = $${params.length}`; }
   const { rows } = await query(`${DEAL_SELECT}${where} order by d.id`, params);
   res.json(rows.map((d) => maskDeal(d, userId)));
+}));
+
+// ---------- 대분류별 담당자 등급 평균 (대시보드 딜 맵 색) ----------
+/* { [대분류 id]: 등급 } — 등급이 있는 딜이 없는 대분류는 빠진다.
+   비공개 담당자 등급도 포함하는 유일한 예외(lib/visibility.js). 딜별 값·평균 점수·건수는 내려보내지 않는다. */
+r.get("/owner-grades", wrap(async (_req, res) => {
+  const { rows } = await query(
+    `select d.category, avg(${GRADE_SCORE_SQL})::float as score
+       from deals d join votes v on v.deal_id = d.id and v.user_id = d.owner_id
+      group by d.category`
+  );
+  res.json(Object.fromEntries(rows.map((x) => [x.category, scoreToGrade(x.score)])));
 }));
 
 // ---------- 상세 (투표·Q&A·첨부·유사 딜 포함) ----------
@@ -125,12 +156,12 @@ r.post("/", wrap(async (req, res) => {
     const ins = await t.query(
       `insert into deals(name, summary, structure, cases, risks, category, subcategory, region, vehicle, sourcing_model,
                          target_return, horizon, liquidity_terms, min_ticket, grade_reason, next_action, tags, metrics,
-                         metrics_estimated, status, owner_id, review_date)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,false,'review',$19,coalesce($20::date, current_date))
+                         metrics_estimated, status, owner_id, review_date, plan, slides)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,false,'review',$19,coalesce($20::date, current_date),$21,$22)
        returning id`,
       [d.name, d.summary, d.structure, d.cases, d.risks, d.category, d.subcategory, d.region, d.vehicle, d.sourcing_model,
        d.target_return, d.horizon, d.liquidity_terms, d.min_ticket, d.grade_reason, d.next_action, d.tags,
-       JSON.stringify(d.metrics), userId, d.review_date || null]
+       JSON.stringify(d.metrics), userId, d.review_date || null, d.plan ?? null, d.slides ?? null]
     );
     const newId = ins.rows[0].id;
     if (grade) await t.query("insert into votes(deal_id, user_id, grade) values ($1,$2,$3)", [newId, userId, grade]);

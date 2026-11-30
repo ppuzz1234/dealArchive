@@ -9,12 +9,16 @@ const r = Router();
 const KINDS = ["sourcing", "review"];
 const KST_DATE = (col) => `to_char((${col} at time zone 'Asia/Seoul')::date, 'YYYY-MM-DD')`;
 
-function input(body = {}) {
-  if (!KINDS.includes(body.kind)) throw new HttpError(400, "일정 종류는 딜소싱 마감일 또는 심사일입니다");
-  const date = String(body.date || "");
+function ymd(v) {
+  const date = String(v || "");
   const t = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
   if (!t || Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== date) throw new HttpError(400, "날짜가 올바르지 않습니다");
-  return [body.kind, date, clean(body.note)];
+  return date;
+}
+
+function input(body = {}) {
+  if (!KINDS.includes(body.kind)) throw new HttpError(400, "일정 종류는 딜소싱 마감일 또는 심사일입니다");
+  return [body.kind, ymd(body.date), clean(body.note)];
 }
 
 const duplicate = (e) => {
@@ -43,11 +47,14 @@ r.get("/", wrap(async (_req, res) => {
   res.json(out);
 }));
 
+// created_on(선택): 취소한 일정을 되돌릴 때 원래 생성일(한국 날짜)을 살린다 — 첫 회차의 시작일이 생성일로 정해지기 때문. 미래 날짜는 지금으로 맞춘다
 r.post("/", wrap(async (req, res) => {
   const userId = requireUser(req);
+  const createdOn = req.body?.created_on ? ymd(req.body.created_on) : null;
   const { rows } = await query(
-    "insert into schedule_events(kind, event_date, note, created_by) values ($1,$2::date,$3,$4) returning id",
-    [...input(req.body), userId]
+    `insert into schedule_events(kind, event_date, note, created_by, created_at)
+     values ($1,$2::date,$3,$4, least(coalesce($5::timestamp at time zone 'Asia/Seoul', now()), now())) returning id`,
+    [...input(req.body), userId, createdOn]
   ).catch(duplicate);
   res.status(201).json({ id: rows[0].id });
 }));

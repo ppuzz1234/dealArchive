@@ -127,9 +127,9 @@ export default function Select({ value, onChange, children, disabled, required, 
           onMouseDown={(e) => e.preventDefault() /* 포커스는 버튼에 그대로 둔다 */}>
           {options.map((o, i) => (
             <li key={i} id={`${listId}-${i}`} role="option" aria-selected={o === selected} aria-disabled={o.disabled || undefined}
-              className={`${i === active ? "act" : ""} ${o === selected ? "on" : ""} ${o.value === "" ? "ph" : ""}`}
+              className={`${i === active ? "sel-hot" : ""} ${o === selected ? "on" : ""} ${o.value === "" ? "ph" : ""}`}
               onMouseEnter={() => !o.disabled && setActive(i)} onClick={() => pick(o)}>
-              <span className="t">{o.label}</span>
+              <span className="t" data-label={o.label}><span>{o.label}</span></span>
               {o === selected && <Icon name="check" width={15} weight="bold" />}
             </li>
           ))}

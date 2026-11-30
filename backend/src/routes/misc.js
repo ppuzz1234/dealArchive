@@ -3,11 +3,12 @@ import { Router } from "express";
 import { query } from "../db.js";
 import { wrap, HttpError, requireUser, currentUserId, clean } from "../lib/http.js";
 import { REVEAL_MIN_PEER_VOTES } from "../lib/visibility.js";
-import { CATEGORIES, METRICS, GRADES, REGIONS, STATUSES } from "../taxonomy.js";
+import { CATEGORIES, METRICS, GRADES, REGIONS, STATUSES, STAGES } from "../taxonomy.js";
 
 const r = Router();
 
-r.get("/meta", (_req, res) => res.json({ categories: CATEGORIES, metrics: METRICS, grades: GRADES, regions: REGIONS, statuses: STATUSES }));
+// ai_fill: 슬라이드 업로드 때 AI로 분류·조건을 추천받을 수 있는지(ANTHROPIC_API_KEY 설정 여부, routes/slides.js)
+r.get("/meta", (_req, res) => res.json({ categories: CATEGORIES, metrics: METRICS, grades: GRADES, regions: REGIONS, statuses: STATUSES, stages: STAGES, ai_fill: !!process.env.ANTHROPIC_API_KEY }));
 
 // ---------- 담당자 ----------
 r.get("/users", wrap(async (_req, res) => {

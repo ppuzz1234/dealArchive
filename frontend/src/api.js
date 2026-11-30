@@ -25,7 +25,9 @@ export const api = {
   addUser: (name) => req("/users", { method: "POST", body: { name } }),
 
   deals: (status) => req(`/deals${status ? `?status=${status}` : ""}`),
+  ownerGrades: () => req("/deals/owner-grades"),
   deal: (id) => req(`/deals/${id}`),
+  slideSuggest: (text) => req("/slides/suggest", { method: "POST", body: { text } }),
   createDeal: (d) => req("/deals", { method: "POST", body: d }),
   updateDeal: (id, d) => req(`/deals/${id}`, { method: "PUT", body: d }),
   deleteDeal: (id) => req(`/deals/${id}`, { method: "DELETE" }),
