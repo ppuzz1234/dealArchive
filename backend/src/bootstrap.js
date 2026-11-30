@@ -10,6 +10,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA = fs.readFileSync(path.resolve(__dirname, "../db/schema.sql"), "utf8");
 
 export async function applySchema() {
+  // DB_SCHEMA 를 쓰면 그 스키마가 있는지 먼저 본다. 있으면 건드리지 않는다
+  // (운영 계정은 스키마를 만들 권한 없이 그 안에 테이블을 만들 권한만 가진다 — deploy/cloud/README.md).
+  if (db.schema) {
+    const { rows } = await db.query("select 1 from pg_namespace where nspname = $1", [db.schema]);
+    if (!rows.length) await db.exec(`create schema "${db.schema}"`);
+  }
   await db.exec(SCHEMA);
 }
 
@@ -55,5 +61,5 @@ export async function seedIfEmpty({ force = false } = {}) {
 export async function bootstrap() {
   await applySchema();
   const seeded = await seedIfEmpty();
-  return { driver: db.kind, seeded };
+  return { driver: db.kind, schema: db.schema, seeded };
 }

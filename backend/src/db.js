@@ -8,6 +8,15 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATABASE_URL = process.env.DATABASE_URL || "";
 
+/* DB_SCHEMA — 테이블을 둘 스키마. 비워 두면 접속 계정의 기본 스키마(보통 public)를 쓴다.
+   다른 서비스와 같은 DB를 쓸 때(운영: Barbell 의 Supabase) 이 값으로 테이블을 분리한다.
+   search_path 를 이 스키마 하나로만 잡으므로, 이름을 한정하지 않은 모든 SQL(db:reset 의 drop 포함)이 이 스키마 안에서만 동작한다. */
+const SCHEMA = (process.env.DB_SCHEMA || "").trim();
+if (SCHEMA && !/^[a-z_][a-z0-9_]*$/.test(SCHEMA)) {
+  throw new Error(`DB_SCHEMA 값이 올바르지 않습니다: "${SCHEMA}" (영문 소문자·숫자·밑줄만, 숫자로 시작 불가)`);
+}
+const SET_PATH = SCHEMA ? `set search_path to "${SCHEMA}"` : "";
+
 let driver;
 
 if (DATABASE_URL) {
@@ -18,8 +27,15 @@ if (DATABASE_URL) {
     ssl: isLocal ? false : { rejectUnauthorized: false },
     max: 5,
   });
+  // 풀이 새 연결을 열 때마다 먼저 실행된다(같은 연결의 다음 쿼리보다 앞에 줄 선다). Session pooler 는 연결마다 세션이 유지된다.
+  if (SET_PATH) {
+    pool.on("connect", (client) => {
+      client.query(SET_PATH).catch((e) => console.error("search_path 설정 실패:", e.message));
+    });
+  }
   driver = {
     kind: "postgres",
+    schema: SCHEMA,
     query: (text, params) => pool.query(text, params),
     exec: (sql) => pool.query(sql),
     close: () => pool.end(),
@@ -44,8 +60,10 @@ if (DATABASE_URL) {
   fs.mkdirSync(path.dirname(dataDir), { recursive: true });
   const db = new PGlite(dataDir);
   await db.waitReady;
+  if (SET_PATH) await db.exec(SET_PATH); // PGlite 는 연결이 하나라 한 번이면 된다
   driver = {
     kind: "pglite",
+    schema: SCHEMA,
     dataDir,
     query: (text, params) => db.query(text, params),
     exec: (sql) => db.exec(sql),

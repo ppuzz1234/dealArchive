@@ -30,8 +30,37 @@ NAS 없이 백엔드를 Google Cloud Run 에 올리는 구성입니다. 프론�
 ## 0. 사전 준비
 
 - Google Cloud 계정과 결제 계정(카드 등록 필요)
-- Supabase 프로젝트와 Session pooler 연결 문자열
+- Supabase 연결 문자열 — 바로 아래 "DB 준비" 참고
 - 프론트 도메인(Cloudflare Pages)
+
+### DB 준비 — Barbell 의 Supabase 프로젝트를 같이 쓴다
+
+발굴한 딜을 나중에 Barbell 과 연결할 수 있도록 같은 Supabase 프로젝트를 쓰되, 테이블은 전용 스키마 `dealarchive` 에 두고 접속도 전용 계정으로 합니다.
+Barbell 의 테이블(`public`)과 섞이지 않고, 이 백엔드는 Barbell 의 회원·투자자 데이터를 읽을 수 없습니다.
+
+Supabase 대시보드 > **SQL Editor** 에서 한 번 실행합니다(비밀번호는 새로 만든 긴 값으로 바꿉니다. 특수문자가 있으면 연결 문자열에 넣을 때 URL 인코딩이 필요하니 영문·숫자만 쓰는 편이 편합니다).
+
+```sql
+create schema if not exists dealarchive;
+create role dealarchive_app login password '여기에-새-비밀번호';
+grant usage, create on schema dealarchive to dealarchive_app;
+alter role dealarchive_app set search_path = dealarchive;
+
+-- 확인: 둘 다 false 가 나와야 한다 (Barbell 테이블을 읽지 못함)
+select has_table_privilege('dealarchive_app', 'public.user_master', 'select') as can_read_users,
+       has_table_privilege('dealarchive_app', 'public.deal', 'select')        as can_read_deals;
+```
+
+연결 문자열은 Barbell 이 쓰는 Session pooler(5432) 주소에서 **계정과 비밀번호만** 바꿉니다.
+
+```
+postgresql://dealarchive_app.[PROJECT-REF]:[새 비밀번호]@aws-1-ap-northeast-2.pooler.supabase.com:5432/postgres
+```
+
+- 호스트 부분(`aws-…pooler.supabase.com`)은 대시보드 상단 **Connect** 에 나오는 값을 그대로 씁니다.
+- 테이블은 직접 만들지 않습니다. 백엔드가 처음 기동할 때 `dealarchive` 스키마 안에 만들고, 비어 있으면 시트 34건을 넣습니다.
+- 대시보드 > Settings > Data API 의 **Exposed schemas** 에 `dealarchive` 를 추가하지 않습니다(추가하면 Supabase API 키로도 이 테이블에 접근할 수 있게 됩니다).
+- 이 SQL 과 전용 계정의 pooler 접속은 아직 실제 Supabase 에서 실행해 보지 않았습니다. 접속이 거부되면 4번에서 Barbell 과 같은 `postgres` 계정 연결 문자열을 넣고 `DB_SCHEMA` 만 지정해도 테이블은 분리됩니다(이 경우 권한 분리는 되지 않습니다).
 
 아래 명령은 Google Cloud 콘솔 오른쪽 위의 **Cloud Shell** 에 붙여 넣으면 됩니다. 첫 세 줄의 값만 바꿉니다.
 
@@ -105,10 +134,12 @@ gcloud run deploy dealarchive-api --region=$REGION \
 
 | 이름 | 값 |
 |---|---|
-| `DATABASE_URL` | Supabase Session pooler(5432) 연결 문자열 |
+| `DATABASE_URL` | 0번 "DB 준비"의 `dealarchive_app` 연결 문자열 |
+| `DB_SCHEMA` | `dealarchive` |
 | `ANTHROPIC_API_KEY` | (선택) 슬라이드 업로드 AI 추천을 쓸 때만 |
 
 - `PORT` 는 넣지 않습니다. Cloud Run 이 정해 주는 값을 서버가 그대로 씁니다.
+- `DB_SCHEMA` 를 빼면 테이블이 `public` 에 만들어져 Barbell 테이블과 섞입니다. 반드시 넣습니다.
 - `DATABASE_URL` 을 비워 두면 컨테이너 안의 임시 DB를 쓰게 되어, 서버가 내려갈 때마다 데이터가 사라집니다. 반드시 넣습니다.
 - `CORS_ORIGIN` 에 프론트 주소가 여러 개면 콘솔에서 쉼표로 이어 적습니다.
 
@@ -135,7 +166,8 @@ gcloud run services describe dealarchive-api --region=$REGION --format='value(st
 ```
 
 - Cloudflare Pages 빌드 환경변수에 `VITE_API_BASE=https://<Cloud Run 주소>/api` 를 넣고 다시 빌드합니다.
-- 서버 로그 첫 줄의 `DB: postgres` 를 확인합니다(`pglite` 로 나오면 `DATABASE_URL` 이 빠진 것).
+- 서버 로그의 `DB: postgres · schema dealarchive` 를 확인합니다(`pglite` 로 나오면 `DATABASE_URL` 이, `schema …` 가 없으면 `DB_SCHEMA` 가 빠진 것).
+- Supabase 대시보드 > Table Editor 에서 스키마를 `dealarchive` 로 바꿔 `deals` 등 8개 테이블이 생겼는지, `public` 에는 새 테이블이 생기지 않았는지 봅니다.
 
 ## 7. 과금 알림
 

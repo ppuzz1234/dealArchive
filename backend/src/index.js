@@ -51,5 +51,5 @@ process.on("SIGTERM", shutdown);
 
 app.listen(PORT, () => {
   console.log(`\n  DealArchive API  ▸ http://localhost:${PORT}/api/health`);
-  console.log(`  DB: ${info.driver}${info.seeded ? " (시트 34건 시드 완료)" : ""}  ·  CORS: ${ORIGIN.join(", ")}\n`);
+  console.log(`  DB: ${info.driver}${info.schema ? ` · schema ${info.schema}` : ""}${info.seeded ? " (시트 34건 시드 완료)" : ""}  ·  CORS: ${ORIGIN.join(", ")}\n`);
 });

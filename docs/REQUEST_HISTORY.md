@@ -7,11 +7,13 @@
 - 새 요청을 처리하면 이 파일 맨 아래에 같은 형식으로 덧붙입니다([CLAUDE.md](../CLAUDE.md)에 규칙이 있습니다).
 - 이 PC의 Claude 세션 기록에서 뽑은 것이라, **다른 PC에서 한 요청은 빠져 있습니다.** 11-27 저녁 ~ 11-29 밤 사이의 커밋 `81a9620 디자인 및 1차 적용`, `4017c9f 반영`(관리자 일정, 담당자 등급 비공개 규칙, 디자인 적용 등)이 여기에 해당합니다.
 
-## 현재 상태 (2026-11-30 기준)
+## 현재 상태 (2026-12-01 기준)
 
 - 샘플 장표(`design-preview/sample/`)는 내부 문서라 저장소에 올리지 않습니다(.gitignore). 슬라이드 업로드를 확인하려면 각자 파일을 그 폴더에 넣습니다.
 - 정해진 방향: 호스팅은 Barbell 구조(자체 백엔드 + Supabase Postgres), 백엔드는 NAS 대신 클라우드(Google Cloud Run). 실제 배포는 아직 하지 않았습니다 — [deploy/cloud/README.md](../deploy/cloud/README.md).
 - 남아 있는 결정:
+  - 운영 DB는 Barbell 의 Supabase 프로젝트를 같이 쓰고 전용 스키마 `dealarchive` · 전용 계정으로 분리, 백엔드는 Cloud Run 유지로 정함(34번). 코드는 준비됐지만 Supabase 에서 SQL 실행과 실제 접속 확인이 남아 있습니다.
+  - 발굴한 딜을 Barbell 의 딜·회사와 어떻게 연결할지(컬럼·이관 방식)는 미정.
   - 로그인이 없습니다. 외부에 주소를 열기 전에 접근 제한이 필요합니다.
   - 딜 아카이브의 등급 필터·정렬·분류 맵 색은 투표 평균 기준인데, 목록 배지는 담당자 등급으로 바꿨습니다(23번). 기준을 맞출지 미정.
   - BI 화면의 단계 이름(아이디어 → 심사 → 선정 → 구조화 → 출시, 보류)과 우선순위 매트릭스의 축 묶음은 Claude가 임의로 정한 것입니다(22번). 확인 필요.
@@ -207,3 +209,32 @@ Claude의 질문에 대한 선택: 읽는 방식은 "규칙 기반 + AI 선택",
 > 민감내용은 제외하고 커밋과 푸시
 
 결과: 11-30 작업 전체를 한 커밋으로 push. 샘플 장표는 .gitignore 로 제외했고, 이 파일의 문서 주소·로컬 경로와 배포 가이드의 계정명은 가렸음.
+
+## 2026-12-01 (화)
+
+### 31. 호스팅 · DB 연결 절차 안내 — 08:06
+> 호스팅과 디비연결 위한 절차를 단계별로 알려줘
+
+결과: 안내만(코드 변경 없음). Supabase 프로젝트 생성 → Cloud Run 준비 → GitHub 변수 → Cloudflare Pages(프론트) → CORS 연결 → 확인 순서로 정리. 세부 명령은 [deploy/cloud/README.md](../deploy/cloud/README.md). 실제 배포·명령 실행은 하지 않았고, Cloudflare Pages 설정은 저장소에 문서가 없어 일반적인 설정값으로 안내함.
+
+### 32. Barbell 의 Supabase DB 공유 검토 — 08:20
+> 기존 barbell에서 셋업한 supabase db를 그대로 활용해도 될것같아. 딜소싱을 통해서 발굴된 딜이 barbell로 연결될 수 있기 때문이지. (Barbell 로컬 경로) 참조해서 동일하게 설정 셋업하는건어때?
+
+결과: 검토만(코드 변경 없음). Barbell 저장소의 스키마·배포 설정을 읽어 비교함. 같은 Supabase 프로젝트를 쓰는 것은 가능하고 테이블 이름도 겹치지 않지만, `public` 에 섞지 말고 **전용 스키마(`dealarchive`) + 전용 DB 계정**으로 나누기를 권함(로그인 없는 DealArchive 백엔드가 Barbell 의 회원·투자자 테이블까지 접근하게 되는 것을 막기 위해). 이를 위한 백엔드 변경(스키마 지정)은 아직 하지 않았고, 운영 Supabase 에는 접속해 보지 않음.
+
+### 33. NAS + Cloudflare Tunnel 과 Cloud Run 의 차이 — 08:44
+> Barbell은 NAS + Cloudflare Tunnel 로 할때와 cloud run 쓸때의 차이가 뭐지
+
+결과: 설명만(코드 변경 없음). 서버가 도는 위치(집 NAS / 구글 서버), 비용, 장애 요인, 첫 응답 속도, 준비 작업을 비교. DB(Supabase)와 프론트(Cloudflare Pages)는 두 방식에서 동일. 권고는 Cloud Run 유지.
+
+### 34. Cloud Run 유지 + DB 스키마 분리 — 08:47
+> cloud run 유지하고 스키마 분리 진행해
+
+결과: 환경변수 `DB_SCHEMA` 추가. 값을 넣으면 서버가 그 스키마만 보도록 `search_path` 를 잡고, 스키마가 없을 때만 만든다 — [db.js](../backend/src/db.js), [bootstrap.js](../backend/src/bootstrap.js). 비워 두면 이전과 동일(로컬 개발 DB 영향 없음). 운영용 스키마·전용 계정을 만드는 SQL과 환경변수 안내를 [deploy/cloud/README.md](../deploy/cloud/README.md)에 추가, [.env.example](../backend/.env.example) · [NAS 예시](../deploy/nas/backend.env.example) · [README.md](../README.md) 갱신.
+확인한 것: 임시 PGlite DB + 별도 포트에서 스키마 지정/미지정 두 경우 모두 기동·조회·쓰기 정상, `public` 에 미리 둔 같은 이름 테이블은 초기화 후에도 그대로.
+확인하지 못한 것: 이 PC에 Postgres·Docker 가 없어 **운영에서 쓰는 pg 연결 경로(연결마다 search_path 설정)와 Supabase 용 SQL·전용 계정의 pooler 접속은 실행해 보지 못함.** 커밋·push 는 하지 않음(push 하면 백엔드 자동 배포 대상).
+
+### 35. 커밋과 push — 08:55 무렵
+> 커밋하고 푸시해
+
+결과: 31~34번 변경을 한 커밋으로 `main` 에 push. [.env.example](../backend/.env.example)의 `DB_SCHEMA=dealarchive` 는 사용자가 주석을 풀어 둔 상태 그대로 올림. `backend/` 변경이 포함되어 이미지 빌드(ghcr.io)가 돌고, Cloud Run 배포는 저장소 변수 `GCP_PROJECT_ID` 가 없으면 건너뜀.

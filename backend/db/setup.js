@@ -12,7 +12,7 @@ if (args.has("--reset")) {
   console.log("✓ tables dropped");
 }
 await applySchema();
-console.log(`✓ schema applied (${db.kind})`);
+console.log(`✓ schema applied (${db.kind}${db.schema ? ` · schema ${db.schema}` : ""})`);
 if (args.has("--seed")) {
   const seeded = await seedIfEmpty();
   console.log(seeded ? "✓ seeded" : "· deals already present — seed skipped");

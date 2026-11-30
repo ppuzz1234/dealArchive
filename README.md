@@ -98,5 +98,8 @@ DealArchive/
 - 백엔드(NAS를 쓸 경우): 같은 워크플로가 ghcr.io에도 이미지를 올리고, NAS Watchtower가 자동 교체 ([deploy/nas/README.md](deploy/nas/README.md))
 - 운영 DB: `backend.env`의 `DATABASE_URL`에 Supabase 연결 문자열 지정. 기동 시 스키마가 자동 적용되고, 딜 테이블이 비어 있으면 시드됩니다.
   (운영에서 `DATABASE_URL`을 비우면 컨테이너 내부 PGlite를 쓰므로 컨테이너 교체 시 데이터가 사라집니다)
+  - 운영 DB는 Barbell 과 같은 Supabase 프로젝트를 쓰고, `DB_SCHEMA=dealarchive` 로 테이블을 전용 스키마에 둡니다(접속도 전용 계정).
+    `DB_SCHEMA` 를 넣으면 서버가 그 스키마만 보도록 `search_path` 를 잡으므로 스키마 적용·시드·`db:reset` 이 모두 그 안에서만 동작합니다.
+    준비 SQL은 [deploy/cloud/README.md](deploy/cloud/README.md)의 "DB 준비".
 - 프론트: `npm run build` → `frontend/dist`. API가 다른 도메인이면 빌드 시 `VITE_API_BASE=https://api.도메인/api` 지정,
   백엔드 `CORS_ORIGIN`에 프론트 도메인을 넣습니다(쉼표로 여러 개).
