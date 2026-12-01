@@ -706,6 +706,21 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .modal .mb { padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; }
 .modal .mf { padding: 12px 22px 18px; display: flex; gap: 8px; justify-content: flex-end; }
 
+/* 튜토리얼(키보드 T) — 화면을 반투명하게 덮고 설명할 영역만 밝게 남긴다 */
+.tour { position: fixed; inset: 0; z-index: 200; cursor: pointer; animation: tour-in 0.18s ease-out; }
+.tour-dim { position: absolute; inset: 0; display: block; }
+.tour-shade { fill: rgba(10, 12, 16, 0.62); }
+.tour-ring { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.tour-card { position: fixed; cursor: default; background: var(--panel); color: var(--txt); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 16px 18px 14px; }
+.tour-step { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin-bottom: 4px; }
+.tour-card h4 { font-size: 16.5px; margin: 0 0 6px; }
+.tour-card p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--txt-2); word-break: keep-all; }
+.tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+.tour-keys { margin-right: auto; font-size: 11.5px; color: var(--txt-3); white-space: nowrap; }
+.tour-keys kbd { display: inline-block; min-width: 18px; padding: 1px 4px; margin-right: 2px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--panel-2); font: inherit; font-size: 11px; text-align: center; }
+@keyframes tour-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tour { animation: none; } }
+
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 120; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: var(--txt); color: var(--bg); padding: 10px 14px; border-radius: 9px; box-shadow: var(--shadow-lg); font-weight: 500; max-width: 360px; }
 .toast.error { background: var(--danger); color: #fff; }

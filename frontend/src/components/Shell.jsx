@@ -7,6 +7,7 @@ import { SCHEDULE_KINDS, ddayOf, fmtDday, fmtMD, parseYmd, sourcingNudge, upcomi
 import { Avatar, Icon } from "./ui.jsx";
 import { createPortal } from "react-dom";
 import AvatarEditor from "./AvatarEditor.jsx";
+import Tutorial from "./Tutorial.jsx";
 
 export default function Shell() {
   const { deals, schedule, me, userId } = useApp();
@@ -87,6 +88,7 @@ export default function Shell() {
         <Topbar onMenu={() => setOpen(true)} />
         <main className="content"><Outlet /></main>
       </div>
+      <Tutorial />{/* 키보드 T — 딜 등록 튜토리얼 */}
     </div>
   );
 }
