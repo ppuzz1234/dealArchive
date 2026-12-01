@@ -1,10 +1,10 @@
-/* 대시보드 — 아카이브 전체를 한눈에: KPI · 분류 트리맵 · 분류별 등급 분포 · 지표 히트맵 · 지역/담당자 · 최근 활동 */
+/* 대시보드 — 아카이브 전체를 한눈에: KPI · 분류 트리맵 · 분류별 등급 분포 · 지표 점 크기 표 · 지역/담당자 · 최근 활동 */
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { GRADE_IDS, consensus, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, sourcingNudge, toYmd, upcomingEvent } from "../lib.js";
-import { ChartCard, GradeLegend, GradeStackBars, HBars, Heatmap, SeqLegend, TT, Treemap } from "../components/charts.jsx";
+import { ChartCard, DotLegend, DotMatrix, GradeLegend, GradeStackBars, HBars, TT, Treemap } from "../components/charts.jsx";
 import { Avatar, Grade, Loading, Empty } from "../components/ui.jsx";
 import { NEED_NONE, needsOf } from "../needs.js";
 
@@ -143,11 +143,11 @@ export default function Dashboard() {
 
       <div className="grid g-main mt-16">
         <ChartCard
-          title="분류 × 6대 지표" hint="분류 내 딜들의 지표 평균(1~5)"
-          legend={<SeqLegend />}
+          title="분류 × 6대 지표" hint="분류 내 딜들의 지표 평균(1~5) · 점이 클수록 높음"
+          legend={<DotLegend />}
           table={{ columns: ["대분류", ...meta.metrics.map((m) => m.name)], rows: view.byCat.map((x) => [x.c.name, ...meta.metrics.map((m) => x.metrics[m.id]?.toFixed(1))]) }}
         >
-          <Heatmap cols={meta.metrics} onSelect={(r) => toCat(r.key)}
+          <DotMatrix cols={meta.metrics} onSelect={(r) => toCat(r.key)}
             rows={view.byCat.map((x) => ({ key: x.c.id, label: x.c.name, values: x.metrics, n: x.list.length }))} />
         </ChartCard>
 
@@ -168,11 +168,11 @@ export default function Dashboard() {
       <div className="grid g-3 mt-16">
         <ChartCard title="지역별 딜" hint="주요 사례 기준"
           table={{ columns: ["지역", "딜 수"], rows: view.regions.map((r) => [r.label, r.value]) }}>
-          <HBars rows={view.regions} onSelect={(r) => nav(`/deals?region=${encodeURIComponent(r.key)}`)} />
+          <HBars color="var(--bar-neutral)" rows={view.regions} onSelect={(r) => nav(`/deals?region=${encodeURIComponent(r.key)}`)} />
         </ChartCard>
         <ChartCard title="담당자별 딜"
           table={{ columns: ["담당자", "딜 수"], rows: view.owners.map((r) => [r.label, r.value]) }}>
-          <HBars rows={view.owners} onSelect={(r) => nav(`/deals?owner=${encodeURIComponent(r.key)}`)} />
+          <HBars color="var(--bar-neutral)" rows={view.owners} onSelect={(r) => nav(`/deals?owner=${encodeURIComponent(r.key)}`)} />
         </ChartCard>
         <section className="card">
           <div className="card-head"><h3>최근 활동</h3><span className="hint">등록 · 투표 · 질문 · 답변</span></div>

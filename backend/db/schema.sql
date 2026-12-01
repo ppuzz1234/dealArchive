@@ -138,3 +138,7 @@ create table if not exists stage_notes (
   updated_at  timestamptz not null default now()
 );
 create index if not exists idx_stage_notes_deal on stage_notes(deal_id);
+
+-- 관리자 — 모든 딜에 대해 그 딜의 담당자와 같은 권한(상태 변경·삭제·추진 기록·답변·첨부 삭제)을 갖는다 — src/lib/auth.js
+-- 관리자가 고쳐도 딜의 담당자(owner_id)는 바뀌지 않는다. 담당자 등급 공개 규칙(lib/visibility.js)에는 예외를 두지 않는다
+alter table users add column if not exists is_admin boolean not null default false;

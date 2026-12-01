@@ -6,6 +6,7 @@ import { db } from "./db.js";
 import { USERS, DEALS } from "../db/seed-data.js";
 import { NEED_SEED } from "../db/needs-seed.js";
 import { METRICS } from "./taxonomy.js";
+import { ADMIN_NAME } from "./lib/auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA = fs.readFileSync(path.resolve(__dirname, "../db/schema.sql"), "utf8");
@@ -88,8 +89,14 @@ export async function backfillNeeds() {
   return rows[0].n;
 }
 
+/* 관리자 계정 — 이름 '관리자'인 사용자를 두고 관리자 권한을 준다(이미 있으면 권한만 맞춘다) */
+export async function ensureAdmin() {
+  await db.query("insert into users(name, is_admin) values ($1, true) on conflict (name) do update set is_admin = true", [ADMIN_NAME]);
+}
+
 export async function bootstrap() {
   await applySchema();
+  await ensureAdmin();
   const seeded = await seedIfEmpty();
   await backfillNeeds();
   return { driver: db.kind, schema: db.schema, seeded };

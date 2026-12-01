@@ -3,6 +3,7 @@ import { Router } from "express";
 import { query } from "../db.js";
 import { wrap, HttpError, requireUser, currentUserId, clean } from "../lib/http.js";
 import { REVEAL_MIN_PEER_VOTES } from "../lib/visibility.js";
+import { canManage } from "../lib/auth.js";
 import { CATEGORIES, METRICS, GRADES, REGIONS, STATUSES, STAGES, NEEDS } from "../taxonomy.js";
 
 const r = Router();
@@ -13,7 +14,7 @@ r.get("/meta", (_req, res) => res.json({ categories: CATEGORIES, metrics: METRIC
 // ---------- 담당자 ----------
 r.get("/users", wrap(async (_req, res) => {
   const { rows } = await query(
-    `select u.id, u.name, u.team,
+    `select u.id, u.name, u.team, u.is_admin,
             (select count(*) from deals d where d.owner_id = u.id)::int as deal_count,
             (select count(*) from votes v where v.user_id = u.id)::int as vote_count
        from users u order by u.id`
@@ -40,7 +41,7 @@ r.post("/questions/:qid/answers", wrap(async (req, res) => {
     "select d.owner_id from questions q join deals d on d.id = q.deal_id where q.id = $1", [Number(req.params.qid)]
   );
   if (!rows[0]) throw new HttpError(404, "질문을 찾을 수 없습니다");
-  if (rows[0].owner_id !== userId) throw new HttpError(403, "딜 담당자만 답변할 수 있습니다");
+  if (!(await canManage(rows[0].owner_id, userId))) throw new HttpError(403, "딜 담당자(또는 관리자)만 답변할 수 있습니다");
   await query("insert into answers(question_id, user_id, body) values ($1,$2,$3)", [Number(req.params.qid), userId, body]);
   res.status(201).json({ ok: true });
 }));
@@ -105,7 +106,7 @@ r.delete("/attachments/:aid", wrap(async (req, res) => {
     "select a.user_id, d.owner_id from attachments a join deals d on d.id = a.deal_id where a.id = $1", [Number(req.params.aid)]
   );
   if (!rows[0]) throw new HttpError(404, "파일을 찾을 수 없습니다");
-  if (rows[0].user_id !== userId && rows[0].owner_id !== userId) throw new HttpError(403, "업로드한 사람 또는 딜 담당자만 삭제할 수 있습니다");
+  if (rows[0].user_id !== userId && !(await canManage(rows[0].owner_id, userId))) throw new HttpError(403, "업로드한 사람 또는 딜 담당자(관리자)만 삭제할 수 있습니다");
   await query("delete from attachments where id = $1", [Number(req.params.aid)]);
   res.json({ ok: true });
 }));

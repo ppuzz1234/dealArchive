@@ -19,7 +19,7 @@ export default function Shell() {
   useEffect(() => setOpen(false), [loc.pathname]);
   // 다른 화면으로 넘어가면 맨 위에서 시작한다 (대시보드 아래쪽에서 딜 아카이브로 갈 때 중간부터 보이지 않게). 뒤로·앞으로 가기는 브라우저가 복원하는 위치를 그대로 둔다
   const navType = useNavigationType();
-  useLayoutEffect(() => { if (navType !== "POP") window.scrollTo(0, 0); }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (navType !== "POP" && !loc.state?.keepScroll) window.scrollTo(0, 0); }, [loc.pathname]); // keepScroll: 딜 상세에서 이전·다음 딜로 넘길 때는 보던 위치를 유지 // eslint-disable-line react-hooks/exhaustive-deps
 
   const review = deals?.filter((d) => d.status === "review") || [];
   const pending = userId ? review.filter((d) => !d.my_grade).length : 0;

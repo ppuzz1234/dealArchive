@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>대시보드 "분류 × 6대 지표" — 대안 3종</title>
+<style>
+/* 대시보드의 '분류 × 6대 지표'(지금은 파란 네모 히트맵)를 다른 모양으로 바꾸는 대안 3종.
+   대시보드가 온통 파랑이라는 지적에 맞춰 세 안 모두 중립색(먹색·회색)을 바탕으로 하고 강조에만 브랜드 주황을 쓴다.
+   값은 2026-12-01 운영 데이터의 대분류별 6대 지표 평균(지표를 입력한 딜 기준). */
+@font-face { font-family: "LifePlus"; src: url("../frontend/public/fonts/body/LIFEPLUS%20MEDIUM.TTF") format("truetype"); font-weight: 400 500; }
+@font-face { font-family: "LifePlus"; src: url("../frontend/public/fonts/heading/LIFEPLUS%20BOLD.TTF") format("truetype"); font-weight: 600 800; }
+:root {
+  --bg: #f6f4f0; --panel: #fffefc; --panel-2: #f1eee8; --line: #e6e1d8; --line-strong: #d6d0c4;
+  --txt: #1b1a17; --txt-2: #5c574e; --txt-3: #7a7468; --ink: #3d3a34; --soft: #b9b3a7; --faint: #e3ded4;
+  --accent: #e8681a; --accent-ink: #b24a0c;
+  --shadow: 0 1px 0 rgba(60,45,20,.04), 0 8px 24px -12px rgba(60,45,20,.14);
+  --font: "LifePlus", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px 60px; background: var(--bg); color: var(--txt); font-family: var(--font); font-size: 13.5px; line-height: 1.45; }
+.wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 22px; }
+h1 { font-size: 18px; margin: 0; letter-spacing: -0.02em; }
+.lead { margin: 4px 0 0; color: var(--txt-2); font-size: 13px; }
+.card { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 22px 20px; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 800; color: var(--accent-ink); background: #fbeadb; border-radius: 6px; padding: 2px 8px; margin-bottom: 6px; }
+.card h3 { margin: 0; font-size: 15.5px; }
+.card h3 span { font-size: 12.5px; font-weight: 500; color: var(--txt-3); margin-left: 8px; }
+.why { margin: 6px 0 14px; color: var(--txt-2); font-size: 12.5px; }
+.why b { color: var(--txt); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--txt-2); font-size: 12px; margin-bottom: 12px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+svg { display: block; font-family: var(--font); }
+svg text { fill: var(--txt); }
+.t-s { font-size: 11.5px; fill: var(--txt-3); }
+.t-n { font-size: 12.5px; font-weight: 700; }
+.grid-a { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px 6px; }
+.grid-a figure { margin: 0; text-align: center; }
+.grid-a svg { overflow: visible; } /* 가장 높은 지표의 이름표가 그림 밖으로 조금 나가도 잘리지 않게 */
+.grid-a figcaption { font-size: 12px; font-weight: 700; margin-top: 2px; line-height: 1.25; }
+.grid-a figcaption small { display: block; font-weight: 500; color: var(--txt-3); font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>대시보드 "분류 × 6대 지표" — 대안 3종</h1>
+    <p class="lead">지금의 파란 네모 히트맵을 대신할 모양입니다. 세 안 모두 먹색·회색을 바탕으로 하고 강조에만 주황을 써서, 대시보드의 파랑을 줄입니다. 값은 실제 대분류별 평균입니다.</p>
+  </div>
+
+  <section class="card">
+    <span class="tag">A안</span>
+    <h3>작은 육각형 묶음 <span>분류마다 육각형 하나</span></h3>
+    <p class="why"><b>잘 보이는 것</b>: 분류마다의 "모양"(어디가 튀어나오고 어디가 꺼졌는지). 딜 상세의 육각형과 같은 그림이라 익숙합니다. <b>약한 것</b>: 분류끼리 한 지표를 나란히 비교하기는 어렵습니다.</p>
+    <div class="legend"><span><svg width="26" height="10"><line x1="0" x2="26" y1="5" y2="5" stroke="var(--ink)" stroke-width="2"/></svg>분류 평균</span><span><svg width="26" height="10"><line x1="0" x2="26" y1="5" y2="5" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="3 3"/></svg>전체 평균</span><span><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="var(--accent)"/></svg>그 분류에서 가장 높은 지표</span></div>
+    <div class="grid-a" id="a"></div>
+  </section>
+
+  <section class="card">
+    <span class="tag">B안</span>
+    <h3>점 크기 표 <span>점이 클수록 점수가 높음</span></h3>
+    <p class="why"><b>잘 보이는 것</b>: 지금 히트맵과 같은 표 구조라 읽는 법이 그대로이고, 색 대신 크기로 읽어 파랑이 사라집니다. 세로로 훑으면 지표별 강한 분류가 보입니다. <b>약한 것</b>: 0.3점 정도의 작은 차이는 크기만으로 구분하기 어려워 숫자를 함께 적습니다.</p>
+    <div class="legend"><span><svg width="60" height="22"><circle cx="8" cy="11" r="4" fill="var(--soft)"/><circle cx="26" cy="11" r="7" fill="var(--soft)"/><circle cx="48" cy="11" r="10" fill="var(--ink)"/></svg>1점 → 5점</span><span><svg width="18" height="18"><circle cx="9" cy="9" r="8" fill="var(--ink)"/></svg>4점 이상은 진하게</span></div>
+    <div id="b"></div>
+  </section>
+
+  <section class="card">
+    <span class="tag">C안</span>
+    <h3>전체 평균 대비 막대 <span>오른쪽 = 평균보다 높음 · 왼쪽 = 낮음</span></h3>
+    <p class="why"><b>잘 보이는 것</b>: 각 분류가 전체 평균보다 어디가 강하고 약한지. "보험·연금은 그룹 시너지가 유독 높다" 같은 특징이 바로 읽힙니다. <b>약한 것</b>: 절대 점수는 막대 옆 숫자로만 보입니다.</p>
+    <div class="legend"><span><svg width="26" height="12"><rect x="0" y="2" width="26" height="8" rx="2" fill="var(--ink)"/></svg>평균보다 높음</span><span><svg width="26" height="12"><rect x="0" y="2" width="26" height="8" rx="2" fill="var(--soft)"/></svg>평균보다 낮음</span><span><svg width="26" height="12"><rect x="0" y="2" width="26" height="8" rx="2" fill="var(--accent)"/></svg>평균보다 1점 이상 높음</span></div>
+    <div id="c"></div>
+  </section>
+</div>
+
+<script>
+const DATA = {"metrics":[{"id":"return","name":"기대수익"},{"id":"stability","name":"안정성"},{"id":"liquidity","name":"유동성"},{"id":"feasibility","name":"실행가능성"},{"id":"appeal","name":"고객매력도"},{"id":"synergy","name":"그룹 시너지"}],"rows":[{"id":"credit","name":"크레딧·구조화","n":7,"v":{"return":3,"stability":3.5,"liquidity":2.5,"feasibility":2.33,"appeal":2.33,"synergy":2.33}},{"id":"real_asset","name":"실물자산·원자재","n":2,"v":{"return":4,"stability":2,"liquidity":4,"feasibility":3,"appeal":3.5,"synergy":3.5}},{"id":"infra","name":"인프라·에너지전환","n":5,"v":{"return":2.6,"stability":3,"liquidity":1,"feasibility":2,"appeal":2.8,"synergy":3}},{"id":"real_estate","name":"부동산·레저","n":4,"v":{"return":3.33,"stability":2.67,"liquidity":1.33,"feasibility":2.67,"appeal":4,"synergy":3.33}},{"id":"passion","name":"패션자산·IP","n":6,"v":{"return":3.4,"stability":3,"liquidity":1.8,"feasibility":2.6,"appeal":4.4,"synergy":2.6}},{"id":"insurance","name":"보험·연금","n":5,"v":{"return":3,"stability":4,"liquidity":2,"feasibility":3,"appeal":4.33,"synergy":5}},{"id":"liquid_alt","name":"리퀴드 얼터너티브","n":3,"v":{"return":3,"stability":3,"liquidity":4.67,"feasibility":4,"appeal":2.67,"synergy":2.67}},{"id":"digital","name":"디지털자산","n":3,"v":{"return":4.33,"stability":2,"liquidity":3.33,"feasibility":1.67,"appeal":3.67,"synergy":3.33}},{"id":"private_markets","name":"사모시장·GP","n":4,"v":{"return":5,"stability":3,"liquidity":1,"feasibility":2,"appeal":3,"synergy":3}},{"id":"wm","name":"WM 솔루션·플랫폼","n":3,"v":{"return":2.67,"stability":3.33,"liquidity":2.67,"feasibility":2.33,"appeal":4.33,"synergy":4.33}}],"all":{"return":3.24,"stability":3.03,"liquidity":2.35,"feasibility":2.53,"appeal":3.44,"synergy":3.18}};
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+const M = DATA.metrics, R = DATA.rows, ALL = DATA.all;
+const fx = (v) => (v == null ? "-" : (+v).toFixed(1).replace(/\.0$/, ""));
+
+/* A — 작은 육각형 묶음 */
+(() => {
+  const host = document.getElementById("a"), S = 132, c = S / 2, rad = 40;
+  const pt = (i, v) => { const a = (Math.PI * 2 * i) / M.length - Math.PI / 2, r = (rad * (v ?? 0)) / 5; return [c + r * Math.cos(a), c + r * Math.sin(a)]; };
+  const poly = (vals) => M.map((m, i) => pt(i, vals[m.id]).join(",")).join(" ");
+  for (const row of R) {
+    const svg = el("svg", { width: "100%", viewBox: `0 0 ${S} ${S}`, role: "img", "aria-label": `${row.name}: ${M.map((m) => `${m.name} ${fx(row.v[m.id])}`).join(", ")}` });
+    for (const k of [5, 3]) svg.append(el("polygon", { points: M.map((_, i) => pt(i, k).join(",")).join(" "), fill: "none", stroke: "var(--faint)", "stroke-width": 1 }));
+    svg.append(el("polygon", { points: poly(ALL), fill: "none", stroke: "var(--soft)", "stroke-width": 1.25, "stroke-dasharray": "3 3" }));
+    svg.append(el("polygon", { points: poly(row.v), fill: "var(--ink)", "fill-opacity": 0.1, stroke: "var(--ink)", "stroke-width": 2, "stroke-linejoin": "round" }));
+    const top = M.reduce((b, m) => ((row.v[m.id] ?? 0) > (row.v[b.id] ?? 0) ? m : b), M[0]);
+    const ti = M.indexOf(top), [tx, ty] = pt(ti, row.v[top.id]);
+    svg.append(el("circle", { cx: tx, cy: ty, r: 4, fill: "var(--accent)", stroke: "var(--panel)", "stroke-width": 2 }));
+    const [lx, ly] = pt(ti, 6.9);
+    svg.append(el("text", { x: lx, y: ly + 4, "text-anchor": "middle", style: "font-size:10.5px;font-weight:700;fill:var(--accent-ink)" }, `${top.name} ${fx(row.v[top.id])}`));
+    const fig = document.createElement("figure");
+    fig.append(svg);
+    const cap = document.createElement("figcaption");
+    cap.innerHTML = `${row.name}<small>${row.n}건</small>`;
+    fig.append(cap);
+    host.append(fig);
+  }
+})();
+
+const W = 810, LABEL = 150, HEAD = 26;
+/* B — 점 크기 표 */
+(() => {
+  const RH = 38, cw = (W - LABEL) / M.length, H = HEAD + R.length * RH;
+  const svg = el("svg", { width: "100%", viewBox: `0 0 ${W} ${H}` });
+  M.forEach((m, i) => svg.append(el("text", { x: LABEL + cw * i + cw / 2, y: 14, "text-anchor": "middle", class: "t-s" }, m.name)));
+  R.forEach((row, ri) => {
+    const y = HEAD + ri * RH + RH / 2;
+    if (ri) svg.append(el("line", { x1: 0, x2: W, y1: y - RH / 2, y2: y - RH / 2, stroke: "var(--faint)", "stroke-width": 1 }));
+    svg.append(el("text", { x: 0, y: y + 4, class: "t-n" }, row.name));
+    M.forEach((m, i) => {
+      const v = row.v[m.id]; if (v == null) return;
+      const x = LABEL + cw * i + cw / 2 - 12, r = 3 + Math.sqrt(v / 5) * 12 * (v / 5 + 0.25) / 1.25;
+      svg.append(el("circle", { cx: x, cy: y, r, fill: v >= 4 ? "var(--ink)" : "var(--soft)" }));
+      svg.append(el("text", { x: x + 20, y: y + 4, style: `font-size:12px;font-variant-numeric:tabular-nums;${v >= 4 ? "font-weight:700" : "fill:var(--txt-2)"}` }, fx(v)));
+    });
+  });
+  document.getElementById("b").append(svg);
+})();
+
+/* C — 전체 평균 대비 막대 */
+(() => {
+  const RH = 34, cw = (W - LABEL) / M.length, H = HEAD + R.length * RH + 6, half = cw / 2 - 26, scale = half / 2; // ±2점까지
+  const svg = el("svg", { width: "100%", viewBox: `0 0 ${W} ${H}` });
+  M.forEach((m, i) => {
+    const cx = LABEL + cw * i + cw / 2 - 10;
+    svg.append(el("text", { x: cx, y: 14, "text-anchor": "middle", class: "t-s" }, `${m.name} (평균 ${fx(ALL[m.id])})`));
+    svg.append(el("line", { x1: cx, x2: cx, y1: HEAD - 2, y2: H - 4, stroke: "var(--line-strong)", "stroke-width": 1 }));
+  });
+  R.forEach((row, ri) => {
+    const y = HEAD + ri * RH + RH / 2;
+    svg.append(el("text", { x: 0, y: y + 4, class: "t-n" }, row.name));
+    M.forEach((m, i) => {
+      const v = row.v[m.id]; if (v == null) return;
+      const cx = LABEL + cw * i + cw / 2 - 10, d = v - ALL[m.id], w = Math.min(half, Math.abs(d) * scale);
+      const fill = d >= 1 ? "var(--accent)" : d >= 0 ? "var(--ink)" : "var(--soft)";
+      if (w >= 1) svg.append(el("rect", { x: d >= 0 ? cx + 1 : cx - 1 - w, y: y - 6, width: w, height: 12, rx: 2, fill }));
+      svg.append(el("text", { x: d >= 0 ? cx + w + 6 : cx - w - 6, y: y + 4, "text-anchor": d >= 0 ? "start" : "end", style: `font-size:11.5px;font-variant-numeric:tabular-nums;${d >= 1 ? "font-weight:700;fill:var(--accent-ink)" : d >= 0 ? "" : "fill:var(--txt-3)"}` }, fx(v)));
+    });
+  });
+  document.getElementById("c").append(svg);
+})();
+</script>
+</body>
+</html>

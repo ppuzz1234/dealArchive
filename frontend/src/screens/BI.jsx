@@ -12,6 +12,7 @@ import NeedsFlow from "../components/NeedsFlow.jsx";
 import DrillMap from "../components/DrillMap.jsx";
 import { StageNoteList } from "../components/StageNotes.jsx";
 import { useArrowNav } from "../useArrowNav.js";
+import { load, peek, warm } from "../dealCache.js";
 import { EChart, SCORE_MAX, SCORE_MIN, scoreColor, stageColor, tipHtml, tooltipBase } from "../components/EChart.jsx";
 import Select from "../components/Select.jsx";
 import { Empty, Grade, Icon, Loading } from "../components/ui.jsx";
@@ -36,13 +37,14 @@ export default function BI() {
   const openDeal = (id) => set({ deal: String(id) }, false);
   // 세부 패널의 이전·다음 딜(키보드 ← →) — 전략적 접근 타일에 놓인 순서(위 → 아래)를 따른다. 타일이 없으면 목록 순서
   const flowOrder = useRef(null);
-  const stepDeal = (dir) => {
+  const stepId = (dir) => {
     if (!dealId) return null;
     const ids = flowOrder.current?.includes(dealId) ? flowOrder.current : (view?.list || []).map((d) => d.id);
-    const to = ids[ids.indexOf(dealId) + dir];
-    return ids.includes(dealId) && to != null ? () => set({ deal: String(to) }) : null;
+    return ids.includes(dealId) ? ids[ids.indexOf(dealId) + dir] ?? null : null;
   };
+  const stepDeal = (dir) => { const to = stepId(dir); return to != null ? () => set({ deal: String(to) }) : null; };
   const prevDeal = stepDeal(-1), nextDeal = stepDeal(1);
+  const nearIds = [stepId(1), stepId(2), stepId(-1), stepId(-2)]; // 세부 패널이 미리 받아 둘 앞뒤 딜
   useArrowNav(prevDeal, nextDeal);
   // 전략적 접근 타일에서 끌어다 놓아 바꾼 니즈 연결 저장(첫 번째가 주 접점)
   const changeNeeds = async (d, needs) => {
@@ -147,7 +149,7 @@ export default function BI() {
         <OwnerStages list={list} stages={stages} onPick={(owner, stage) => set({ owner, stage })} />
       </div>
 
-      {deal && <DealPanel deal={deal} meta={meta} stageName={stageName} onClose={() => set({ deal: "" })} onPrev={prevDeal} onNext={nextDeal} />}
+      {deal && <DealPanel deal={deal} meta={meta} stageName={stageName} onClose={() => set({ deal: "" })} onPrev={prevDeal} onNext={nextDeal} nearIds={nearIds} />}
     </div>
   );
 }
@@ -504,7 +506,7 @@ function DealTable({ list, meta, stages, onDeal }) {
 }
 
 /* ---------- 개별 건 세부 패널 ---------- */
-function DealPanel({ deal, meta, stageName, onClose, onPrev, onNext }) {
+function DealPanel({ deal, meta, stageName, onClose, onPrev, onNext, nearIds = [] }) {
   const { run, reloadDeals } = useApp();
   const stages = meta.stages;
   useEffect(() => {
@@ -513,14 +515,22 @@ function DealPanel({ deal, meta, stageName, onClose, onPrev, onNext }) {
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   const auto = stageOf({ ...deal, stage: null });
-  // 단계별 주요 사항 — 딜 목록에는 실려 오지 않아 패널을 열 때 따로 받는다 (null 불러오는 중 · false 실패)
-  const [notes, setNotes] = useState(null);
+  /* 단계별 주요 사항 — 딜 목록에는 실려 오지 않아 따로 받는다. { id, list }: list 가 null 이면 불러오는 중, false 면 실패.
+     좌우 키로 넘길 때 깜빡이지 않게: 받아 둔 것이 있으면 바로 쓰고, 없으면 도착할 때까지 이전 내용을 자리만 남겨 둔다(보이지는 않게).
+     앞뒤 딜의 기록은 미리 받아 두고, 늦게 도착한 응답은 버린다. */
+  const [noteState, setNoteState] = useState(() => ({ id: deal.id, list: peek("notes", deal.id) }));
+  const wantNotes = useRef(deal.id);
+  wantNotes.current = deal.id;
   useEffect(() => {
-    let on = true;
-    setNotes(null);
-    api.stageNotes(deal.id).then((r) => on && setNotes(r)).catch(() => on && setNotes(false));
-    return () => { on = false; };
+    const id = deal.id, cached = peek("notes", id);
+    if (cached) setNoteState({ id, list: cached });
+    load("notes", id, { fresh: true })
+      .then((list) => { if (wantNotes.current === id) setNoteState({ id, list }); })
+      .catch(() => { if (wantNotes.current === id && !cached) setNoteState({ id, list: false }); });
   }, [deal.id]);
+  useEffect(() => { warm("notes", nearIds); }, [deal.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const notes = noteState.id === deal.id ? noteState.list : null;      // 지금 딜의 기록(아직이면 null)
+  const heldNotes = !notes && noteState.id !== deal.id && Array.isArray(noteState.list) ? noteState.list : null; // 자리만 지키는 이전 딜의 기록
   const setStage = async (id) => {
     if ((deal.stage || "") === id) return;
     if (await run(() => api.updateDeal(deal.id, { stage: id || null }), id ? `단계를 '${stageName(id)}'(으)로 바꿨습니다` : "단계 지정을 풀었습니다")) await reloadDeals();
@@ -561,6 +571,7 @@ function DealPanel({ deal, meta, stageName, onClose, onPrev, onNext }) {
         <div>
           <h6>단계별 주요 사항 {notes ? <span className="muted">{notes.length}건</span> : null}</h6>
           {notes ? <StageNoteList stages={stages} current={deal._stage} notes={notes} limit={3} />
+            : heldNotes ? <div style={{ visibility: "hidden" }} aria-hidden="true"><StageNoteList stages={stages} current={deal._stage} notes={heldNotes} limit={3} /></div>
             : <p className="bi-note">{notes === false ? "기록을 불러오지 못했습니다." : "불러오는 중…"}</p>}
           <Link to={`/deals/${deal.id}#stage-log`} className="sn-more">딜 상세에서 기록·관리 →</Link>
         </div>

@@ -4,6 +4,7 @@ export const BASE = import.meta.env.VITE_API_BASE || "/api";
 
 let currentUserId = null;
 export const setApiUser = (id) => { currentUserId = id; };
+export const apiUser = () => currentUserId;
 
 async function req(path, { method = "GET", body, form } = {}) {
   const headers = {};

@@ -79,10 +79,10 @@ function NoteForm({ stages, initial, onSave, onCancel, busy }) {
 
 /* 딜 상세의 관리 카드 — 담당자(담당자가 없는 딜은 담당자를 선택한 누구나)가 기록을 추가·수정·삭제한다 */
 export function StageLog({ deal, stages, onChange }) {
-  const { userId, run } = useApp();
+  const { userId, me, run } = useApp();
   const current = stageOf(deal);
   const notes = deal.stage_notes || [];
-  const canWrite = !!userId && (deal.owner_id == null || deal.owner_id === userId);
+  const canWrite = !!userId && (deal.owner_id == null || deal.owner_id === userId || !!me?.is_admin);
   const [editing, setEditing] = useState(null); // 수정 중인 기록 id
   const [busy, setBusy] = useState(false);
   const [formKey, setFormKey] = useState(0);    // 추가한 뒤 입력란을 비우려고 바꾼다
@@ -141,7 +141,7 @@ export function StageLog({ deal, stages, onChange }) {
               onSave={(f) => save(() => api.addStageNote(deal.id, payload(f)), "기록을 추가했습니다")} />
           </div>
         ) : (
-          <p className="sn-hint">{userId ? "추진 기록은 딜 담당자만 쓸 수 있습니다." : "기록을 쓰려면 오른쪽 위에서 담당자를 선택하세요(딜 담당자만 쓸 수 있습니다)."}</p>
+          <p className="sn-hint">{userId ? "추진 기록은 딜 담당자와 관리자만 쓸 수 있습니다." : "기록을 쓰려면 오른쪽 위에서 담당자를 선택하세요(딜 담당자만 쓸 수 있습니다)."}</p>
         )}
       </div>
     </section>

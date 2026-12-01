@@ -4,6 +4,7 @@ import { query, db } from "../db.js";
 import { wrap, HttpError, currentUserId, requireUser, clean } from "../lib/http.js";
 import { similarDeals } from "../lib/similarity.js";
 import { maskDeal } from "../lib/visibility.js";
+import { canManage } from "../lib/auth.js";
 import { METRICS, GRADES, STATUSES, STAGES, NEEDS, isValidCategory, REGIONS, scoreToGrade } from "../taxonomy.js";
 
 const r = Router();
@@ -186,8 +187,8 @@ r.put("/:id", wrap(async (req, res) => {
   const before = await loadDeal(id, userId);
   const d = normalize(req.body || {}, { partial: true });
   // 아카이브로 옮기면 담당자 등급이 모두에게 공개되므로(lib/visibility.js) 상태는 담당자만 바꾼다
-  if ("status" in d && d.status !== before.status && before.owner_id != null && before.owner_id !== userId) {
-    throw new HttpError(403, "딜 상태는 담당자만 바꿀 수 있습니다");
+  if ("status" in d && d.status !== before.status && before.owner_id != null && !(await canManage(before.owner_id, userId))) {
+    throw new HttpError(403, "딜 상태는 담당자(또는 관리자)만 바꿀 수 있습니다");
   }
   const sets = [];
   const params = [];
@@ -206,7 +207,7 @@ r.put("/:id", wrap(async (req, res) => {
 r.delete("/:id", wrap(async (req, res) => {
   const userId = requireUser(req);
   const deal = await loadDeal(Number(req.params.id), userId);
-  if (deal.owner_id !== userId) throw new HttpError(403, "딜 담당자만 삭제할 수 있습니다");
+  if (!(await canManage(deal.owner_id, userId))) throw new HttpError(403, "딜 담당자(또는 관리자)만 삭제할 수 있습니다");
   await query("delete from deals where id = $1", [deal.id]);
   res.json({ ok: true });
 }));
@@ -265,7 +266,7 @@ function noteInput(body) {
 async function requireNoteWriter(req) {
   const userId = requireUser(req);
   const deal = await loadDeal(Number(req.params.id), userId);
-  if (deal.owner_id != null && deal.owner_id !== userId) throw new HttpError(403, "추진 기록은 딜 담당자만 쓸 수 있습니다");
+  if (deal.owner_id != null && !(await canManage(deal.owner_id, userId))) throw new HttpError(403, "추진 기록은 딜 담당자(또는 관리자)만 쓸 수 있습니다");
   return { userId, deal };
 }
 

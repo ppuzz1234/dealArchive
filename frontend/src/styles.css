@@ -1000,3 +1000,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 /* 딜 상세 머리의 이전·다음 딜 */
 .deal-nav { display: inline-flex; align-items: center; gap: 2px; margin-left: 10px; color: var(--txt-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .deal-nav .btn { height: 26px; padding: 0 6px; }
+
+/* 딜 상세 — 좌우 키로 넘기는 동안 본문은 이전 딜을 흐리게 남겨 둔다(빈 화면으로 깜빡이지 않게) */
+.deal-body.stale { opacity: 0.45; pointer-events: none; transition: opacity 0.12s 0.08s; }
+
+/* 딜 상세의 6대 지표 — 범례와 차트 사이 빈 공간을 줄인다(딜 아카이브 지표 평균 타일과 같은 손질) */
+.detail-radar { margin: -22px 0 -14px; }
+
+/* 중립색 막대 — 대시보드의 지역별 · 담당자별 딜(등급·점수와 무관한 단순 건수라 파랑 대신 회색) */
+:root { --bar-neutral: #8d877b; --dot-strong: #3d3a34; --dot-soft: #b9b3a7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bar-neutral: #7d8894; --dot-strong: #dfe6ec; --dot-soft: #56616e; } }
+:root[data-theme="dark"], :root[data-theme="dark-origin"] { --bar-neutral: #7d8894; --dot-strong: #dfe6ec; --dot-soft: #56616e; }
+/* 점 크기 표(대시보드 분류 × 6대 지표) — 줄에 올리면 옅은 배경 */
+.dot-row-bg { fill: transparent; }
+.dot-row:hover .dot-row-bg { fill: var(--panel-2); }

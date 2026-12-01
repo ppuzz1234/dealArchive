@@ -9,40 +9,73 @@ import { Avatar, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 import { PlanView, SlidesButton } from "../components/Slides.jsx";
 import { StageLog } from "../components/StageNotes.jsx";
 import { useArrowNav } from "../useArrowNav.js";
+import { drop, load, peek, warm } from "../dealCache.js";
 
 export default function DealDetail() {
   const { id } = useParams();
-  const { meta, deals, userId, run, reloadDeals } = useApp();
+  const { meta, deals, userId, me, run, reloadDeals } = useApp();
   const nav = useNavigate();
-  const [deal, setDeal] = useState(null);
+  const dealId = Number(id);
+  /* deal = 지금 본문에 그려져 있는 딜. 주소의 딜(dealId)과 다를 수 있다 — 좌우 키로 넘기는 동안에는 다음 딜이 도착할 때까지
+     이전 딜을 그대로 두어 화면이 비지 않게 한다(머리 부분만 목록 정보로 먼저 바꾼다). 받아 둔 것이 있으면 바로 바꾼다. */
+  const [deal, setDeal] = useState(() => peek("deal", dealId));
   const [err, setErr] = useState(null);
-
-  const load = useCallback(() => api.deal(id).then(setDeal).catch((e) => setErr(e.message)), [id]);
-  useEffect(() => { setDeal(null); load(); }, [load, userId]);
-  const refresh = async () => { await load(); reloadDeals(); };
+  const want = useRef(dealId), shown = useRef(deal), seenUser = useRef(userId);
+  want.current = dealId; shown.current = deal;
+  // 늦게 도착한 응답이 화면을 덮어쓰지 않게, 지금 주소의 딜일 때만 반영한다
+  const show = useCallback((d) => { if (want.current === d.id) { setDeal(d); setErr(null); } }, []);
+  useEffect(() => {
+    const cached = peek("deal", dealId);
+    if (seenUser.current !== userId) { seenUser.current = userId; setDeal(cached); } // 사람이 바뀌면 이전 사람 기준 화면을 남기지 않는다
+    else if (cached) setDeal(cached);
+    // 키를 누른 채 훑는 중(다른 딜이 떠 있고 받아 둔 것도 없음)에는 멈출 때까지 잠깐 기다렸다가 받는다 — 지나가는 딜을 다 받지 않게
+    const wait = !cached && shown.current ? 140 : 0;
+    const t = setTimeout(() => {
+      load("deal", dealId, { fresh: true }).then(show).catch((e) => { if (want.current === dealId) setErr(e.message); });
+    }, wait);
+    return () => clearTimeout(t);
+  }, [dealId, userId, show]);
+  const refresh = async () => {
+    drop(dealId);
+    try { show(await load("deal", dealId, { fresh: true })); } catch (e) { setErr(e.message); }
+    reloadDeals();
+  };
 
   // 이전·다음 딜 — 딜 목록 순서(등록 순). 키보드 ← → 로도 넘긴다. 뒤로가기가 목록으로 바로 가도록 기록을 쌓지 않는다
   const ids = (deals || []).map((d) => d.id);
   const at = ids.indexOf(Number(id));
   const prevId = at > 0 ? ids[at - 1] : null, nextId = at >= 0 && at < ids.length - 1 ? ids[at + 1] : null;
-  const goDeal = (to) => nav(`/deals/${to}`, { replace: true });
+  const goDeal = (to) => nav(`/deals/${to}`, { replace: true, state: { keepScroll: true } }); // 보던 위치(스크롤)를 유지 — Shell.jsx
   useArrowNav(prevId != null ? () => goDeal(prevId) : null, nextId != null ? () => goDeal(nextId) : null);
+  // 앞뒤 딜을 미리 받아 둔다 — 가던 방향으로 2건, 반대쪽 1건
+  const lastAt = useRef(at);
+  useEffect(() => {
+    if (!deal || deal.id !== dealId || at < 0) return;
+    const dir = Math.sign(at - lastAt.current) || 1;
+    lastAt.current = at;
+    warm("deal", [ids[at + dir], ids[at + 2 * dir], ids[at - dir]]);
+  }, [deal, dealId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <div className="card"><Empty title="딜을 불러오지 못했습니다">{err}</Empty></div>;
   if (!deal || !meta || !deals) return <Loading />;
 
-  const isOwner = deal.owner_id === userId;
-  const cg = consensus(deal);
+  // 담당자 권한 — 이 딜의 담당자이거나 관리자(관리자는 모든 딜에서 담당자와 같은 일을 할 수 있다. 딜의 담당자는 바뀌지 않는다)
+  const isOwner = deal.owner_id === userId || !!me?.is_admin;
+  // 넘기는 중(stale): 본문은 아직 이전 딜 — 머리 부분은 목록에 있는 정보로 먼저 바꾸고 본문은 흐리게 둔다
+  const stale = deal.id !== dealId;
+  const head = (stale && deals.find((d) => d.id === dealId)) || deal;
+  const cg = consensus(head);
   const peers = deals.filter((d) => d.subcategory === deal.subcategory);
   const catPeers = deals.filter((d) => d.category === deal.category);
   const compare = peers.length > 1 ? { name: `${catName(meta, deal.category, deal.subcategory)} 평균`, list: peers } : { name: `${catName(meta, deal.category)} 평균`, list: catPeers };
   const series = [
-    { name: deal.name, values: deal.metrics, color: "var(--s1)" },
-    { name: compare.name, values: metricAverages(meta, compare.list), color: "var(--s2)" },
+    // 딜 아카이브의 지표 평균 타일과 같은 규칙: 비교 기준인 평균은 항상 기본색(파랑)에 가늘고 흐리게(soft), 보고 있는 딜은 강조색
+    { name: deal.name, values: deal.metrics, color: "var(--s2)" },
+    { name: compare.name, values: metricAverages(meta, compare.list), color: "var(--s1)", soft: true },
   ];
 
   // 담당자 등급(A/B+/B/C)은 심사중일 때 다른 담당자 reveal_min명 이상이 투표해야 공개된다(아카이브 딜은 항상 공개). 6대 지표는 항상 공개.
-  const hidden = deal.self_hidden;
+  const hidden = head.self_hidden;
 
   const setStatus = async (status) => {
     if (await run(() => api.updateDeal(deal.id, { status }), status === "archived" ? "아카이브로 편입했습니다" : "심사중으로 되돌렸습니다")) refresh();
@@ -58,8 +91,8 @@ export default function DealDetail() {
         <div style={{ flex: 1, minWidth: 260 }}>
           <div className="path">
             <Link to="/deals">아카이브</Link><Icon name="chevron" width={12} />
-            <Link to={`/deals?cat=${deal.category}`}>{catName(meta, deal.category)}</Link><Icon name="chevron" width={12} />
-            <Link to={`/deals?cat=${deal.category}&sub=${deal.subcategory}`}>{catName(meta, deal.category, deal.subcategory)}</Link>
+            <Link to={`/deals?cat=${head.category}`}>{catName(meta, head.category)}</Link><Icon name="chevron" width={12} />
+            <Link to={`/deals?cat=${head.category}&sub=${head.subcategory}`}>{catName(meta, head.category, head.subcategory)}</Link>
             {at >= 0 && (
               <span className="deal-nav" role="group" aria-label="이전·다음 딜">
                 <button type="button" className="btn ghost sm" disabled={prevId == null} onClick={() => goDeal(prevId)} title="이전 딜 (←)" aria-label="이전 딜"><Icon name="back" width={14} /></button>
@@ -68,30 +101,33 @@ export default function DealDetail() {
               </span>
             )}
           </div>
-          <h1>{deal.name}</h1>
+          <h1>{head.name}</h1>
           <div className="meta">
             {/* 담당자를 맨 앞에 크게 — 누구의 딜인지가 가장 먼저 읽히게 한다 */}
-            <span className="owner-tag"><Avatar name={deal.owner_name} /><span><small>담당자</small><b>{deal.owner_name || "미지정"}</b></span></span>
-            {deal.status === "review" && <span className="chip accent">심사중</span>}
-            <span className="chip">심사일 {fmtDate(deal.review_date)}</span>
-            {deal.region && <span className="chip">{deal.region}</span>}
-            {deal.tags?.map((t) => <span key={t} className="chip">#{t}</span>)}
+            <span className="owner-tag"><Avatar name={head.owner_name} /><span><small>담당자</small><b>{head.owner_name || "미지정"}</b></span></span>
+            {head.status === "review" && <span className="chip accent">심사중</span>}
+            <span className="chip">심사일 {fmtDate(head.review_date)}</span>
+            {head.region && <span className="chip">{head.region}</span>}
+            {head.tags?.map((t) => <span key={t} className="chip">#{t}</span>)}
           </div>
         </div>
         <div className="grade-box card card-pad">
-          <div className="gb"><Grade g={deal.owner_grade} lg hidden={hidden} />담당자 등급</div>
+          <div className="gb"><Grade g={head.owner_grade} lg hidden={hidden} />담당자 등급</div>
           <div className="gb"><Grade g={cg} lg />합의 등급</div>
-          <div className="gb"><b style={{ fontSize: 22, color: "var(--txt)" }}>{deal.vote_count}</b>투표</div>
+          <div className="gb"><b style={{ fontSize: 22, color: "var(--txt)" }}>{head.vote_count}</b>투표</div>
         </div>
         <div className="actions" style={{ width: "100%", justifyContent: "flex-end", marginLeft: 0 }}>
-          {isOwner && (deal.status === "review"
+          {/* 넘기는 중에는 누르지 못하게 — 버튼이 가리키는 딜과 화면의 딜이 다르다 */}
+          {!stale && isOwner && (deal.status === "review"
             ? <button className="btn" onClick={() => setStatus("archived")}>아카이브로 편입</button>
             : <button className="btn" onClick={() => setStatus("review")}>심사중으로 되돌리기</button>)}
-          <Link className="btn" to={`/deals/${deal.id}/edit`}><Icon name="edit" />편집</Link>
-          {isOwner && <button className="btn danger" onClick={remove}><Icon name="trash" />삭제</button>}
+          <Link className="btn" to={`/deals/${dealId}/edit`}><Icon name="edit" />편집</Link>
+          {!stale && isOwner && <button className="btn danger" onClick={remove}><Icon name="trash" />삭제</button>}
         </div>
       </div>
 
+      {/* 본문 — 딜이 바뀌면 통째로 다시 만들어 입력 중이던 내용·펼친 상태가 다음 딜로 넘어가지 않게 한다 */}
+      <div key={deal.id} className={stale ? "deal-body stale" : "deal-body"} aria-busy={stale}>
       <div className="grid g-main">
         <div className="grid" style={{ gap: 16, alignContent: "start" }}>
           <section className="card">
@@ -138,10 +174,10 @@ export default function DealDetail() {
             title="6대 지표"
             hint={deal.metrics_estimated ? "초기 추정치 — 편집에서 확정" : "1~5점"}
             right={deal.metrics_estimated && <span className="chip warn" title="시트 내용을 근거로 한 추정치입니다">추정치</span>}
-            legend={series.map((s) => <span key={s.name}><i className="line" style={{ background: s.color }} />{s.name}</span>)}
+            legend={series.map((s) => <span key={s.name}><i className="line" style={{ background: s.color, opacity: s.soft ? 0.5 : 1, height: s.soft ? 1.5 : undefined }} />{s.name}</span>)}
             table={{ columns: ["지표", "이 딜", compare.name], rows: meta.metrics.map((m) => [m.name, deal.metrics?.[m.id], series[1].values[m.id]?.toFixed(1)]) }}
           >
-            <Radar metrics={meta.metrics} series={series} size={320} />
+            <div className="detail-radar"><Radar metrics={meta.metrics} series={series} size={320} spread /></div>
           </ChartCard>
           <VotePanel deal={deal} onChange={refresh} />
         </div>
@@ -170,6 +206,7 @@ export default function DealDetail() {
           </div>
         </div>
       </section>
+      </div>
     </>
   );
 }

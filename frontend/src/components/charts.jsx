@@ -406,7 +406,7 @@ export function GradeStackBars({ rows, onSelect, labelW = 132 }) {
 }
 
 // ---------- 단일 시리즈 가로 바 ----------
-export function HBars({ rows, labelW = 92, unit = "건", onSelect }) {
+export function HBars({ rows, labelW = 92, unit = "건", onSelect, color = "var(--s1)" }) {
   const [ref, w] = useSize();
   const tt = useTooltip();
   const barH = 16, gap = 12, valueW = 36;
@@ -425,7 +425,7 @@ export function HBars({ rows, labelW = 92, unit = "건", onSelect }) {
                 onMouseLeave={tt.hide}>
                 <rect x={0} y={y - 3} width={w} height={barH + 6} fill="transparent" />
                 <text x={0} y={y + barH / 2 + 4} className="t-strong">{clip(r.label, labelW - 8, 12)}</text>
-                <path d={barPath(labelW, y, bw, barH)} fill="var(--s1)" />
+                <path d={barPath(labelW, y, bw, barH)} fill={color} />
                 <text x={labelW + bw + 8} y={y + barH / 2 + 4}>{r.value}</text>
               </g>
             );
@@ -472,6 +472,66 @@ export function Heatmap({ rows, cols, labelW = 132, onSelect }) {
     </div>
   );
 }
+
+/* 점 크기 표 — 히트맵과 같은 행(분류) × 열(지표) 구조를, 색 대신 점 크기로 읽는다(점이 클수록 높음, DOT_STRONG 이상은 진하게).
+   칸에 숫자는 적지 않는다 — 정확한 값은 툴팁과 '표로 보기'에서. 값이 없는 칸은 작은 빈 고리 */
+const DOT_STRONG = 4;
+const dotR = (v) => 3.5 + (Math.min(5, Math.max(1, v)) - 1) * 1.9; // 1점 3.5px → 5점 11.1px
+export function DotMatrix({ rows, cols, labelW = 132, onSelect }) {
+  const [ref, w] = useSize();
+  const tt = useTooltip();
+  const cellH = 30, headH = 26;
+  const cellW = Math.max(28, (w - labelW) / cols.length);
+  return (
+    <div ref={ref}>
+      {w > 0 && (
+        <svg className="chart" width={w} height={headH + rows.length * cellH}>
+          {cols.map((col, ci) => (
+            <text key={col.id} x={labelW + ci * cellW + cellW / 2} y={16} textAnchor="middle">{clip(col.name, cellW - 4, 11.5)}</text>
+          ))}
+          {rows.map((r, ri) => {
+            const cy = headH + ri * cellH + cellH / 2;
+            return (
+              <g key={r.key} className="dot-row" style={{ cursor: onSelect ? "pointer" : "default" }} onClick={() => onSelect?.(r)}>
+                <rect className="dot-row-bg" x={0} y={cy - cellH / 2} width={w} height={cellH} rx={6} />
+                {ri > 0 && <line x1={0} x2={w} y1={cy - cellH / 2} y2={cy - cellH / 2} className="gridline" />}
+                <text x={0} y={cy + 4} className="t-strong">{clip(r.label, labelW - 10, 12)}</text>
+                {cols.map((col, ci) => {
+                  const v = r.values[col.id], cx = labelW + ci * cellW + cellW / 2;
+                  return (
+                    <g key={col.id}
+                      onMouseMove={(e) => tt.show(e, <TT title={`${r.label} · ${col.name}`} rows={[["평균", v == null ? "-" : `${v.toFixed(1)} / 5`], ["딜 수", `${r.n}건`]]} />)}
+                      onMouseLeave={tt.hide}>
+                      <rect x={cx - cellW / 2} y={cy - cellH / 2} width={cellW} height={cellH} fill="transparent" />
+                      {v == null
+                        ? <circle cx={cx} cy={cy} r={3} fill="none" stroke="var(--dot-soft)" strokeWidth={1.5} />
+                        : <circle cx={cx} cy={cy} r={dotR(v)} fill={v >= DOT_STRONG ? "var(--dot-strong)" : "var(--dot-soft)"} />}
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+        </svg>
+      )}
+      {tt.node}
+    </div>
+  );
+}
+
+export const DotLegend = () => (
+  <span className="row" style={{ gap: 14 }}>
+    <span className="row" style={{ gap: 5 }}>
+      낮음
+      <svg width={64} height={24} aria-hidden="true">
+        <circle cx={6} cy={12} r={dotR(1)} fill="var(--dot-soft)" /><circle cx={22} cy={12} r={dotR(2.5)} fill="var(--dot-soft)" />
+        <circle cx={50} cy={12} r={dotR(5)} fill="var(--dot-strong)" />
+      </svg>
+      높음
+    </span>
+    <span className="row" style={{ gap: 5 }}><svg width={18} height={18} aria-hidden="true"><circle cx={9} cy={9} r={8} fill="var(--dot-strong)" /></svg>{DOT_STRONG}점 이상</span>
+  </span>
+);
 
 export const SeqLegend = () => (
   <span className="row" style={{ gap: 6 }}>
