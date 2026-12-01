@@ -22,7 +22,7 @@ React(Vite) 프론트엔드 + Node.js(Express) API 모노레포. DB는 로컬에
 - **분류 체계·6대 지표·등급 정의**: [backend/src/taxonomy.js](backend/src/taxonomy.js) — 대분류/소분류 추가는 이 파일만 수정
 - **6대 지표**: 기대수익 · 안정성 · 유동성 · 실행가능성 · 고객매력도 · 그룹 시너지 (1~5점)
 - **등급**: 시트의 '우선순위'와 동일한 A / B+ / B / C. 합의 등급 = 투표 평균(A=4, B+=3, B=2, C=1)을 가장 가까운 등급으로 환산
-- **초기 데이터**: 시트 34건 이관 — [backend/db/seed-data.js](backend/db/seed-data.js). 시트의 우선순위는 담당자 본인의 투표로 이관(TBD는 미투표).
+- **초기 데이터**: 시트 42건 이관(34건 + 2026-12-01 추가 8건) — [backend/db/seed-data.js](backend/db/seed-data.js). 시트의 우선순위는 담당자 본인의 투표로 이관(TBD는 미투표).
   6대 지표는 시트 내용을 근거로 한 **초기 추정치**이며 화면에 '추정치' 배지가 붙고, 담당자가 편집하면 확정값이 됩니다.
 - **담당자 등급 비공개**: **심사중**인 딜의 담당자 본인 등급(A/B+/B/C)은 **다른 담당자 3명 이상이 투표**하기 전까지 담당자 본인에게만 보이고,
   다른 사람에게는 '?'로 표시됩니다(API가 값 자체를 내려보내지 않음). 6대 지표 육각형은 항상 공개됩니다. 그동안 합의 등급·투표 수는 담당자 표를 뺀 값입니다.
@@ -53,7 +53,7 @@ npm run dev
 #   API:    http://localhost:4700/api/health
 ```
 
-`DATABASE_URL`이 비어 있으면 `backend/.data/pglite`에 내장 DB가 만들어지고, 처음 기동할 때 시트 34건이 자동으로 시드됩니다.
+`DATABASE_URL`이 비어 있으면 `backend/.data/pglite`에 내장 DB가 만들어지고, 처음 기동할 때 시트 딜 42건이 자동으로 시드됩니다.
 
 ```bash
 npm run db:setup -w backend   # 스키마만 적용

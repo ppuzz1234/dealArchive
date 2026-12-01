@@ -190,55 +190,9 @@ export function Treemap({ items, height = 300, onSelect, gradeLabel = "합의 �
           {tiles.map((t) => {
             const gx = 2.5, gw = Math.max(0, t.w - 5), gh = Math.max(0, t.h - 5);
             const ink = `var(--g-ink-${gradeClass(t.grade).slice(2)})`;
-            // dense: 좁은 패널(아카이브 왼쪽)용 — 여백·글자를 줄여 작은 타일에도 이름이 들어가게
-            const px = dense ? 10 : 15, nameFs = dense ? 12.5 : 13.5, clipW = gw - (dense ? 16 : 26);
-            const fitsName = dense ? gw > 44 && gh > 28 : gw > 64 && gh > 34;
-            const fitsSub = dense ? gw > 58 && gh > 46 : gw > 64 && gh > 54;
-            const fitsCount = dense ? gw > 36 && gh > 76 : gw > 44 && gh > 92; // 딜 수를 큰 숫자로 — 들어가면 보조 문구에서는 건수를 뺀다
             const dim = active != null && t.key !== active;
-            const lines = wrap ? wrapLabel(t.label, clipW, nameFs, Math.max(1, Math.floor((gh - 8) / WRAP_LH))) : null;
-            const showCount = lines ? gw > 30 && gh > lines.length * WRAP_LH + 40 : fitsCount;
-            if (!dense && !wrap) return <BigTile key={t.key} t={t} gw={gw} gh={gh} ink={ink} dim={dim} active={active} gradeLabel={gradeLabel} onSelect={onSelect} tt={tt} />;
-            return (
-              <g
-                key={t.key}
-                className="treemap-tile"
-                role="listitem"
-                tabIndex={0}
-                opacity={dim ? 0.4 : 1}
-                aria-current={active != null && !dim ? "true" : undefined}
-                aria-label={`${t.label} ${t.value}건, ${gradeLabel} ${t.grade || "미평가"}`}
-                onClick={() => onSelect?.(t)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(t); } }}
-                onMouseMove={(e) => tt.show(e, t.tooltip)}
-                onMouseLeave={tt.hide}
-                onFocus={(e) => tt.showAt(e.currentTarget, t.tooltip)}
-                onBlur={tt.hide}
-              >
-                <rect x={t.x + gx} y={t.y + gx} width={gw} height={gh} rx={10} fill={t.grade ? gradeVar(t.grade) : "url(#tm-hatch)"}
-                  stroke={active != null && !dim ? "var(--txt)" : "none"} strokeWidth={2} />
-                {lines && (
-                  <text style={{ fill: ink, fontWeight: 700, fontSize: nameFs }}>
-                    {lines.map((l, i) => <tspan key={i} x={t.x + px} y={t.y + (dense ? 22 : 27) + i * WRAP_LH}>{l}</tspan>)}
-                  </text>
-                )}
-                {fitsName && !lines && (
-                  <text x={t.x + px} y={t.y + (dense ? 22 : 27)} style={{ fill: ink, fontWeight: 700, fontSize: nameFs }}>
-                    {clip(t.label, clipW, nameFs)}
-                  </text>
-                )}
-                {fitsSub && !lines && (
-                  <text x={t.x + px} y={t.y + (dense ? 38 : 45)} style={{ fill: ink, opacity: 0.8, fontSize: 11.5 }}>
-                    {clip((fitsCount && t.subShort) || (t.sub ?? `${t.value}건`), clipW, 11.5)}
-                  </text>
-                )}
-                {showCount && (
-                  <text x={t.x + px} y={t.y + gx + gh - (dense ? 10 : 14)} style={{ fill: ink, fontWeight: 800, fontSize: dense ? 21 : 26, letterSpacing: "-0.04em" }}>
-                    {t.value}
-                  </text>
-                )}
-              </g>
-            );
+            // dense: 좁은 패널(아카이브 왼쪽) — 여백을 줄인다. wrap: 보조 문구(평균 등급 등) 없이 이름과 딜 수만
+            return <FitTile key={t.key} t={t} gw={gw} gh={gh} ink={ink} dim={dim} active={active} gradeLabel={gradeLabel} onSelect={onSelect} tt={tt} dense={dense} noSub={wrap} />;
           })}
         </svg>
       )}
@@ -247,27 +201,39 @@ export function Treemap({ items, height = 300, onSelect, gradeLabel = "합의 �
   );
 }
 
-/* 넓은 트리맵(대시보드) 타일 — 제목을 크게, 자르지 않는다. 한 줄에 안 들어가면 줄을 바꾸고, 그래도 넘치면 글자를 한 단계씩 줄인다 */
-const BIG_FS = [16, 15, 14, 13, 12];
-function BigTile({ t, gw, gh, ink, dim, active, gradeLabel, onSelect, tt }) {
-  const px = gw < 110 ? 10 : 14, maxW = gw - 2 * px + 5; // 좁은 타일은 여백을 줄여 글자 자리를 더 준다
-  let fs = BIG_FS[BIG_FS.length - 1], lines = [];
-  // 1순위: 띄어쓰기·가운뎃점에서만 줄이 바뀌는 가장 큰 크기. 없으면 낱말 중간에서 나누더라도 들어가는 가장 큰 크기
-  const tries = BIG_FS.map((size) => {
+/* 트리맵 타일 — 이름과 딜 수를 타일이 허락하는 만큼 크게 쓴다(대시보드 딜 맵 · 딜 아카이브 분류 맵 공용).
+   이름: 자르지 않는다. 띄어쓰기·가운뎃점에서만 줄이 바뀌는 가장 큰 글자를 고르고, 없으면 낱말 중간에서 나누더라도 들어가는 크기로 줄인다.
+   딜 수: 큰 타일에서는 아래쪽에 큰 숫자로 — 이름 아래 남는 높이와 타일 폭에 맞춰 키운다. */
+const NAME_MAX = 40, COUNT_MAX = 68;
+const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function FitTile({ t, gw, gh, ink, dim, active, gradeLabel, onSelect, tt, dense, noSub }) {
+  const px = gw < 110 ? (dense ? 8 : 10) : dense ? 11 : 14, maxW = gw - 2 * px + 5; // 좁은 타일은 여백을 줄여 글자 자리를 더 준다
+  const minFs = dense ? 11 : 12;
+  const roomy = gh > 56 && gw > 40;           // 딜 수를 아래쪽에 따로 적을 자리가 있는 타일
+  const nameH = roomy ? gh * (gh > 84 ? 0.5 : 0.58) : gh - 10; // 이름이 쓸 수 있는 높이(딜 수 자리를 남긴다)
+  const lhOf = (size) => Math.round(size * 1.18);
+  const tries = [];
+  for (let size = Math.min(NAME_MAX, Math.floor(nameH - 8)); size >= minFs; size--) {
     const got = wrapLabel(t.label, maxW, size, 99, realW);
-    return { size, got, ok: got.length <= Math.min(3, Math.max(1, Math.floor((gh - 14) / (size + 3)))) };
-  });
-  const pick = tries.find((x) => x.ok && !x.got.hard && x.got.length <= 2) || tries.find((x) => x.ok && !x.got.hard) || tries.findLast((x) => x.ok) || tries[tries.length - 1];
-  fs = pick.size; lines = pick.got;
-  const lh = fs + 3, top = 12 + fs;
-  const nameEnd = top + (lines.length - 1) * lh;
-  const fits = gw > 40 && nameEnd + 6 <= gh;
-  const showCount = fits && gh - nameEnd > 62 && gw > 44;
-  const sub = (showCount && t.subShort) || (t.sub ?? `${t.value}건`);
-  const showSub = fits && gh - nameEnd > (showCount ? 62 : 24) && realW(sub, 12, 400) <= maxW;
+    tries.push({ size, got, ok: got.length <= 3 && 8 + got.length * lhOf(size) <= nameH });
+  }
+  const pick = tries.find((x) => x.ok && !x.got.hard && x.got.length <= 2) || tries.find((x) => x.ok && !x.got.hard) || tries.findLast((x) => x.ok)
+    || { size: minFs, got: wrapLabel(t.label, maxW, minFs, Math.max(1, Math.floor((gh - 8) / lhOf(minFs))), realW) };
+  const fs = pick.size, lines = pick.got, lh = lhOf(fs);
+  const top = 7 + fs, nameEnd = top + (lines.length - 1) * lh;
+  const fits = gw > 36 && nameEnd + 4 <= gh;
+  const subFs = clampN(fs * 0.6, 11.5, 15);
+  const sub = (roomy && t.subShort) || (t.sub ?? `${t.value}건`);
+  const showSub = !noSub && fits && gh - nameEnd > subFs + 8 + (roomy ? 24 : 0) && realW(sub, subFs, 400) <= maxW;
+  const rem = gh - nameEnd - (showSub ? subFs + 8 : 0) - 8; // 딜 수가 쓸 수 있는 높이
+  const showCount = fits && roomy && rem >= 18;
+  const countFs = showCount ? clampN(Math.min(rem * 0.85, gw * 0.42), 16, COUNT_MAX) : 0;
+  // 아래에 따로 적을 자리가 없는 낮은 타일 — 보조 문구도 없으면 이름 마지막 줄 오른쪽 끝에 딜 수를 같은 크기로 붙인다
+  const inlineCount = fits && !showCount && !showSub && realW(lines[lines.length - 1] || "", fs) + realW(String(t.value), fs, 800) + 2 * px + 6 <= gw;
   return (
     <g
       className="treemap-tile" role="listitem" tabIndex={0} opacity={dim ? 0.4 : 1}
+      aria-current={active != null && !dim ? "true" : undefined}
       aria-label={`${t.label} ${t.value}건, ${gradeLabel} ${t.grade || "미평가"}`}
       onClick={() => onSelect?.(t)}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(t); } }}
@@ -277,12 +243,13 @@ function BigTile({ t, gw, gh, ink, dim, active, gradeLabel, onSelect, tt }) {
       <rect x={t.x + 2.5} y={t.y + 2.5} width={gw} height={gh} rx={10} fill={t.grade ? gradeVar(t.grade) : "url(#tm-hatch)"}
         stroke={active != null && !dim ? "var(--txt)" : "none"} strokeWidth={2} />
       {fits && (
-        <text style={{ fill: ink, fontWeight: 700, fontSize: fs }}>
+        <text style={{ fill: ink, fontWeight: 700, fontSize: fs, letterSpacing: fs > 20 ? "-0.02em" : undefined }}>
           {lines.map((l, i) => <tspan key={i} x={t.x + px} y={t.y + top + i * lh}>{l}</tspan>)}
         </text>
       )}
-      {showSub && <text x={t.x + px} y={t.y + nameEnd + 18} style={{ fill: ink, opacity: 0.8, fontSize: 12 }}>{sub}</text>}
-      {showCount && <text x={t.x + px} y={t.y + 2.5 + gh - 14} style={{ fill: ink, fontWeight: 800, fontSize: 26, letterSpacing: "-0.04em" }}>{t.value}</text>}
+      {showSub && <text x={t.x + px} y={t.y + nameEnd + subFs + 6} style={{ fill: ink, opacity: 0.8, fontSize: subFs }}>{sub}</text>}
+      {inlineCount && <text x={t.x + 2.5 + gw - px + 3} y={t.y + nameEnd} textAnchor="end" style={{ fill: ink, fontWeight: 800, fontSize: fs, letterSpacing: "-0.03em" }}>{t.value}</text>}
+      {showCount && <text x={t.x + px} y={t.y + 2.5 + gh - Math.max(8, countFs * 0.24)} style={{ fill: ink, fontWeight: 800, fontSize: countFs, letterSpacing: "-0.04em" }}>{t.value}</text>}
     </g>
   );
 }

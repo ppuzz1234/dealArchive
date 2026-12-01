@@ -8,6 +8,7 @@ import { ChartCard, GradeSplitBar, Radar } from "../components/charts.jsx";
 import { Avatar, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 import { PlanView, SlidesButton } from "../components/Slides.jsx";
 import { StageLog } from "../components/StageNotes.jsx";
+import { useArrowNav } from "../useArrowNav.js";
 
 export default function DealDetail() {
   const { id } = useParams();
@@ -19,6 +20,13 @@ export default function DealDetail() {
   const load = useCallback(() => api.deal(id).then(setDeal).catch((e) => setErr(e.message)), [id]);
   useEffect(() => { setDeal(null); load(); }, [load, userId]);
   const refresh = async () => { await load(); reloadDeals(); };
+
+  // 이전·다음 딜 — 딜 목록 순서(등록 순). 키보드 ← → 로도 넘긴다. 뒤로가기가 목록으로 바로 가도록 기록을 쌓지 않는다
+  const ids = (deals || []).map((d) => d.id);
+  const at = ids.indexOf(Number(id));
+  const prevId = at > 0 ? ids[at - 1] : null, nextId = at >= 0 && at < ids.length - 1 ? ids[at + 1] : null;
+  const goDeal = (to) => nav(`/deals/${to}`, { replace: true });
+  useArrowNav(prevId != null ? () => goDeal(prevId) : null, nextId != null ? () => goDeal(nextId) : null);
 
   if (err) return <div className="card"><Empty title="딜을 불러오지 못했습니다">{err}</Empty></div>;
   if (!deal || !meta || !deals) return <Loading />;
@@ -52,6 +60,13 @@ export default function DealDetail() {
             <Link to="/deals">아카이브</Link><Icon name="chevron" width={12} />
             <Link to={`/deals?cat=${deal.category}`}>{catName(meta, deal.category)}</Link><Icon name="chevron" width={12} />
             <Link to={`/deals?cat=${deal.category}&sub=${deal.subcategory}`}>{catName(meta, deal.category, deal.subcategory)}</Link>
+            {at >= 0 && (
+              <span className="deal-nav" role="group" aria-label="이전·다음 딜">
+                <button type="button" className="btn ghost sm" disabled={prevId == null} onClick={() => goDeal(prevId)} title="이전 딜 (←)" aria-label="이전 딜"><Icon name="back" width={14} /></button>
+                <span>{at + 1} / {ids.length}</span>
+                <button type="button" className="btn ghost sm" disabled={nextId == null} onClick={() => goDeal(nextId)} title="다음 딜 (→)" aria-label="다음 딜"><Icon name="chevron" width={14} /></button>
+              </span>
+            )}
           </div>
           <h1>{deal.name}</h1>
           <div className="meta">

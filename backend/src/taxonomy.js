@@ -38,6 +38,7 @@ export const CATEGORIES = [
       { id: "tokenized_re", name: "토큰화 부동산" },
       { id: "hospitality", name: "호스피탈리티·레저" },
       { id: "residential", name: "해외 주거" },
+      { id: "home_equity", name: "주택 지분(HEI)" },
     ],
   },
   {
@@ -83,6 +84,8 @@ export const CATEGORIES = [
     subs: [
       { id: "gp_stakes", name: "GP 지분" },
       { id: "secondaries", name: "세컨더리" },
+      { id: "growth_equity", name: "브랜드·성장 지분" },
+      { id: "emerging_manager", name: "신진 운용사" },
     ],
   },
   {

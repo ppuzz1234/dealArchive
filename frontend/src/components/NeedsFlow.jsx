@@ -93,7 +93,7 @@ function DropMenu({ menu, needName, onPick, onClose }) {
   );
 }
 
-export default function NeedsFlow({ list, stages, needs: needDefs, selected, initialPin = null, onDeal, onChange }) {
+export default function NeedsFlow({ list, stages, needs: needDefs, selected, initialPin = null, onDeal, onChange, onOrder }) {
   const [ref, cw] = useWidth();
   const tip = useTooltip();
   const needs = useMemo(() => withNeedColors(needDefs), [needDefs]);
@@ -106,6 +106,9 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
   const L = useMemo(() => layout(list, stages, needs, W), [list, stages, needs, W]);
 
   // 강조 우선순위: 끄는 중인 딜 > 가리킨 것 > 세부 패널이 열린 딜(selected) > 고정한 니즈
+  // 화면에 놓인 딜 순서(위 → 아래)를 알려 준다 — 세부 패널의 이전·다음 딜이 이 순서를 따른다
+  useEffect(() => { onOrder?.(L.deals.map((x) => x.id)); }, [L]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const cur = drag ? { deal: drag.id } : hover || (selected != null && L.deals.some((x) => x.id === selected) ? { deal: selected } : pin ? { need: pin } : null);
   // 키보드로 옮겨 온 초점은 테두리 대신 가리킨 것과 같은 강조로 보여 준다(마우스로 눌러 생긴 초점은 제외)
   const focusProps = (target) => ({

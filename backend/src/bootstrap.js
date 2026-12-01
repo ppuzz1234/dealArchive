@@ -37,26 +37,45 @@ export async function seedIfEmpty({ force = false } = {}) {
       );
       ids[u.name] = r.rows[0].id;
     }
-    for (const d of DEALS) {
-      const metrics = Object.fromEntries(METRICS.map((m, i) => [m.id, d.m[i]]));
-      const r = await t.query(
-        `insert into deals(no, name, summary, cases, risks, category, subcategory, region, vehicle, sourcing_model,
-                           grade_reason, next_action, metrics, metrics_estimated, status, owner_id, review_date, created_at)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true,'archived',$14,$15,$15::date)
-         returning id`,
-        [d.no, d.name, d.summary, d.cases, d.risks, d.cat, d.sub, d.region, d.vehicle || null, d.sourcing || null,
-         d.reason || null, d.next || null, JSON.stringify(metrics), ids[d.owner], d.date]
-      );
-      // 시트의 '우선순위' = 담당자 본인의 투표로 이관 (TBD는 미투표)
-      if (d.grade) {
-        await t.query(
-          "insert into votes(deal_id, user_id, grade, created_at, updated_at) values ($1,$2,$3,$4::date,$4::date)",
-          [r.rows[0].id, ids[d.owner], d.grade, d.date]
-        );
-      }
-    }
+    for (const d of DEALS) await insertSheetDeal(t, d, ids[d.owner]);
   });
   return true;
+}
+
+/* 시트 한 줄 → 딜 1건(아카이브 상태). 6대 지표(m)가 있으면 초기 추정치로, 없으면 비워서 넣는다 */
+async function insertSheetDeal(t, d, ownerId) {
+  const metrics = d.m ? Object.fromEntries(METRICS.map((m, i) => [m.id, d.m[i]])) : {};
+  const r = await t.query(
+    `insert into deals(no, name, summary, cases, risks, category, subcategory, region, vehicle, sourcing_model,
+                       grade_reason, next_action, metrics, metrics_estimated, status, owner_id, review_date, created_at, needs)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'archived',$15,$16,$16::date,$17)
+     returning id`,
+    [d.no, d.name, d.summary, d.cases, d.risks, d.cat, d.sub, d.region, d.vehicle || null, d.sourcing || null,
+     d.reason || null, d.next || null, JSON.stringify(metrics), !!d.m, ownerId, d.date, NEED_SEED[d.no] || null]
+  );
+  // 시트의 '우선순위' = 담당자 본인의 투표로 이관 (TBD는 미투표)
+  if (d.grade) {
+    await t.query(
+      "insert into votes(deal_id, user_id, grade, created_at, updated_at) values ($1,$2,$3,$4::date,$4::date)",
+      [r.rows[0].id, ownerId, d.grade, d.date]
+    );
+  }
+  return r.rows[0].id;
+}
+
+/* 시트에 새로 늘어난 줄만 추가 이관 — DB에 그 번호(no)가 없는 시드 딜만 넣는다. 이미 있는 딜은 건드리지 않는다.
+   기동할 때 자동으로 돌리지 않는다(화면에서 지운 시트 딜이 되살아나지 않게) — `node db/setup.js --add-sheet-deals` 로만 실행. */
+export async function addMissingSheetDeals() {
+  const have = new Set((await db.query("select no from deals where no is not null")).rows.map((r) => r.no));
+  const missing = DEALS.filter((d) => !have.has(d.no));
+  if (!missing.length) return [];
+  await db.tx(async (t) => {
+    for (const d of missing) {
+      const u = await t.query("insert into users(name) values ($1) on conflict (name) do update set name = excluded.name returning id", [d.owner]);
+      await insertSheetDeal(t, d, u.rows[0].id);
+    }
+  });
+  return missing.map((d) => `No.${d.no} ${d.name}`);
 }
 
 /* 시트 이관 딜의 고객 니즈 초기 연결 — 한 번도 지정하지 않은(needs is null) 딜만 채운다. 사람이 바꾸거나 비운 값은 건드리지 않는다 */

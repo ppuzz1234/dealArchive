@@ -152,6 +152,29 @@ export default function Dashboard() {
         </ChartCard>
 
         <section className="card">
+          <div className="card-head"><h3>상위 평가 딜</h3><span className="hint">투표 평균순</span></div>
+          <div className="card-body activity">
+            {view.top.map((d) => (
+              <Link key={d.id} to={`/deals/${d.id}`} className="act" style={{ alignItems: "center" }}>
+                <Grade g={consensus(d)} />
+                <div style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{d.name}</div><div className="muted" style={{ fontSize: 12 }}>{d.owner_name} · {d.vote_count}표</div></div>
+                <span className="t">{d.avg_score.toFixed(2)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="grid g-3 mt-16">
+        <ChartCard title="지역별 딜" hint="주요 사례 기준"
+          table={{ columns: ["지역", "딜 수"], rows: view.regions.map((r) => [r.label, r.value]) }}>
+          <HBars rows={view.regions} onSelect={(r) => nav(`/deals?region=${encodeURIComponent(r.key)}`)} />
+        </ChartCard>
+        <ChartCard title="담당자별 딜"
+          table={{ columns: ["담당자", "딜 수"], rows: view.owners.map((r) => [r.label, r.value]) }}>
+          <HBars rows={view.owners} onSelect={(r) => nav(`/deals?owner=${encodeURIComponent(r.key)}`)} />
+        </ChartCard>
+        <section className="card">
           <div className="card-head"><h3>최근 활동</h3><span className="hint">등록 · 투표 · 질문 · 답변</span></div>
           <div className="card-body">
             {activity.length === 0 ? <Empty title="아직 활동이 없습니다">딜에 투표하거나 질문을 남기면 여기에 표시됩니다</Empty> : (
@@ -173,29 +196,6 @@ export default function Dashboard() {
                 ))}
               </div>
             )}
-          </div>
-        </section>
-      </div>
-
-      <div className="grid g-3 mt-16">
-        <ChartCard title="지역별 딜" hint="주요 사례 기준"
-          table={{ columns: ["지역", "딜 수"], rows: view.regions.map((r) => [r.label, r.value]) }}>
-          <HBars rows={view.regions} onSelect={(r) => nav(`/deals?region=${encodeURIComponent(r.key)}`)} />
-        </ChartCard>
-        <ChartCard title="담당자별 딜"
-          table={{ columns: ["담당자", "딜 수"], rows: view.owners.map((r) => [r.label, r.value]) }}>
-          <HBars rows={view.owners} onSelect={(r) => nav(`/deals?owner=${encodeURIComponent(r.key)}`)} />
-        </ChartCard>
-        <section className="card">
-          <div className="card-head"><h3>상위 평가 딜</h3><span className="hint">투표 평균순</span></div>
-          <div className="card-body activity">
-            {view.top.map((d) => (
-              <Link key={d.id} to={`/deals/${d.id}`} className="act" style={{ alignItems: "center" }}>
-                <Grade g={consensus(d)} />
-                <div style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{d.name}</div><div className="muted" style={{ fontSize: 12 }}>{d.owner_name} · {d.vote_count}표</div></div>
-                <span className="t">{d.avg_score.toFixed(2)}</span>
-              </Link>
-            ))}
           </div>
         </section>
       </div>

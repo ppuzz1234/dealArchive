@@ -996,3 +996,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .owner-tag > span:last-child { display: grid; line-height: 1.2; }
 .owner-tag small { font-size: 11px; color: var(--txt-3); font-weight: 600; }
 .owner-tag b { font-size: 15px; font-weight: 700; color: var(--txt); }
+
+/* 딜 상세 머리의 이전·다음 딜 */
+.deal-nav { display: inline-flex; align-items: center; gap: 2px; margin-left: 10px; color: var(--txt-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.deal-nav .btn { height: 26px; padding: 0 6px; }

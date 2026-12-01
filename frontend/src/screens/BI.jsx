@@ -2,7 +2,7 @@
    한눈에: 단계별 건수 · 전략적 접근(고객 니즈 → 딜 → 단계 리본, components/NeedsFlow.jsx) · 파이프라인 맵(대분류 × 단계에 개별 건을 점으로) · 우선순위 매트릭스 · 6대 지표 닷 플롯(숨김 — SHOW_METRIC_DOTS) · 분류 드릴다운 · 담당자별 단계.
    깊이: 위쪽 필터(차트를 눌러도 걸린다)로 좁히고, 점·행을 누르면 오른쪽에 개별 건 패널이 열린다.
    차트는 ECharts(components/EChart.jsx). 단계는 deals.stage(없으면 담당자 등급 A + 다른 담당자 투표 3건 이상이면 심사, 아니면 아이디어) — lib.js stageOf. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
@@ -11,6 +11,7 @@ import { ChartCard } from "../components/charts.jsx";
 import NeedsFlow from "../components/NeedsFlow.jsx";
 import DrillMap from "../components/DrillMap.jsx";
 import { StageNoteList } from "../components/StageNotes.jsx";
+import { useArrowNav } from "../useArrowNav.js";
 import { EChart, SCORE_MAX, SCORE_MIN, scoreColor, stageColor, tipHtml, tooltipBase } from "../components/EChart.jsx";
 import Select from "../components/Select.jsx";
 import { Empty, Grade, Icon, Loading } from "../components/ui.jsx";
@@ -33,6 +34,16 @@ export default function BI() {
   };
   const toggle = (k, v) => set({ [k]: f[k] === v ? "" : v });
   const openDeal = (id) => set({ deal: String(id) }, false);
+  // 세부 패널의 이전·다음 딜(키보드 ← →) — 전략적 접근 타일에 놓인 순서(위 → 아래)를 따른다. 타일이 없으면 목록 순서
+  const flowOrder = useRef(null);
+  const stepDeal = (dir) => {
+    if (!dealId) return null;
+    const ids = flowOrder.current?.includes(dealId) ? flowOrder.current : (view?.list || []).map((d) => d.id);
+    const to = ids[ids.indexOf(dealId) + dir];
+    return ids.includes(dealId) && to != null ? () => set({ deal: String(to) }) : null;
+  };
+  const prevDeal = stepDeal(-1), nextDeal = stepDeal(1);
+  useArrowNav(prevDeal, nextDeal);
   // 전략적 접근 타일에서 끌어다 놓아 바꾼 니즈 연결 저장(첫 번째가 주 접점)
   const changeNeeds = async (d, needs) => {
     if (await run(() => api.updateDeal(d.id, { needs }), `'${d.name}'의 니즈 연결을 바꿨습니다`)) await reloadDeals();
@@ -120,7 +131,7 @@ export default function BI() {
         </div>
       </div>
 
-      <NeedsFlow list={list} stages={stages} needs={meta.needs} selected={dealId} initialPin={sp.get("need")} onDeal={openDeal} onChange={changeNeeds} />
+      <NeedsFlow list={list} stages={stages} needs={meta.needs} selected={dealId} initialPin={sp.get("need")} onOrder={(ids) => { flowOrder.current = ids; }} onDeal={openDeal} onChange={changeNeeds} />
 
       <div className="mt-16"><PipelineMap view={view} meta={meta} f={f} onDeal={openDeal} onStage={(id) => toggle("stage", id)} onCat={(id) => toggle("cat", id)} /></div>
 
@@ -136,7 +147,7 @@ export default function BI() {
         <OwnerStages list={list} stages={stages} onPick={(owner, stage) => set({ owner, stage })} />
       </div>
 
-      {deal && <DealPanel deal={deal} meta={meta} stageName={stageName} onClose={() => set({ deal: "" })} />}
+      {deal && <DealPanel deal={deal} meta={meta} stageName={stageName} onClose={() => set({ deal: "" })} onPrev={prevDeal} onNext={nextDeal} />}
     </div>
   );
 }
@@ -493,7 +504,7 @@ function DealTable({ list, meta, stages, onDeal }) {
 }
 
 /* ---------- 개별 건 세부 패널 ---------- */
-function DealPanel({ deal, meta, stageName, onClose }) {
+function DealPanel({ deal, meta, stageName, onClose, onPrev, onNext }) {
   const { run, reloadDeals } = useApp();
   const stages = meta.stages;
   useEffect(() => {
@@ -527,6 +538,8 @@ function DealPanel({ deal, meta, stageName, onClose }) {
             <h2>{deal.name}</h2>
             <div className="muted" style={{ fontSize: 12.5 }}>{deal._owner} · 등록 {fmtDate(deal.created_at)}</div>
           </div>
+          <button type="button" className="btn ghost sm" disabled={!onPrev} onClick={onPrev || undefined} title="이전 딜 (←)" aria-label="이전 딜"><Icon name="back" width={14} /></button>
+          <button type="button" className="btn ghost sm" disabled={!onNext} onClick={onNext || undefined} title="다음 딜 (→)" aria-label="다음 딜"><Icon name="chevron" width={14} /></button>
           <button type="button" className="btn ghost sm" onClick={onClose} aria-label="닫기"><Icon name="close" /></button>
         </div>
 

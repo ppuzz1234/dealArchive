@@ -8,4 +8,6 @@ export const NEED_SEED = {
   19: ["phil"], 20: ["income"], 21: ["phil"], 22: ["growth", "income"], 23: ["growth"], 24: ["rare"],
   25: ["stable", "inherit"], 26: ["growth"], 27: ["inherit", "rare"], 28: ["rare"], 29: ["stable", "growth"],
   30: ["rare", "inherit"], 31: ["rare"], 32: ["inherit", "phil"], 33: ["inherit"], 34: ["inherit"],
+  // 2026-12-01 추가 이관(No.35~42)
+  35: ["rare"], 36: ["growth"], 37: ["income", "growth"], 38: ["stable", "income"], 39: ["stable"], 40: ["income", "inherit"], 41: ["rare"], 42: ["growth"],
 };
