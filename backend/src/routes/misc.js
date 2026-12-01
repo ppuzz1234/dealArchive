@@ -3,7 +3,7 @@ import { Router } from "express";
 import { query } from "../db.js";
 import { wrap, HttpError, requireUser, currentUserId, clean } from "../lib/http.js";
 import { REVEAL_MIN_PEER_VOTES } from "../lib/visibility.js";
-import { canManage } from "../lib/auth.js";
+import { canManage, isAdmin } from "../lib/auth.js";
 import { CATEGORIES, METRICS, GRADES, REGIONS, STATUSES, STAGES, NEEDS } from "../taxonomy.js";
 
 const r = Router();
@@ -14,7 +14,7 @@ r.get("/meta", (_req, res) => res.json({ categories: CATEGORIES, metrics: METRIC
 // ---------- 담당자 ----------
 r.get("/users", wrap(async (_req, res) => {
   const { rows } = await query(
-    `select u.id, u.name, u.team, u.is_admin,
+    `select u.id, u.name, u.team, u.is_admin, u.avatar,
             (select count(*) from deals d where d.owner_id = u.id)::int as deal_count,
             (select count(*) from votes v where v.user_id = u.id)::int as vote_count
        from users u order by u.id`
@@ -30,6 +30,19 @@ r.post("/users", wrap(async (req, res) => {
     [name, clean(req.body?.team)]
   );
   res.status(201).json(rows[0]);
+}));
+
+/* 썸네일 바꾸기 — 본인(또는 관리자)만. image 는 브라우저가 줄여 보낸 작은 그림의 data URL, null 이면 기본(이름 글자)으로 되돌린다 */
+const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+r.put("/users/:id/avatar", wrap(async (req, res) => {
+  const userId = requireUser(req);
+  const id = Number(req.params.id);
+  if (id !== userId && !(await isAdmin(userId))) throw new HttpError(403, "본인의 썸네일만 바꿀 수 있습니다");
+  const image = req.body?.image ?? null;
+  if (image !== null && (typeof image !== "string" || image.length > 300_000 || !AVATAR_RE.test(image))) throw new HttpError(400, "이미지 형식이 올바르지 않거나 너무 큽니다");
+  const { rows } = await query("update users set avatar = $1 where id = $2 returning id", [image, id]);
+  if (!rows[0]) throw new HttpError(404, "사용자를 찾을 수 없습니다");
+  res.json({ ok: true });
 }));
 
 // ---------- 답변 (딜 담당자만) / 질문 삭제 (작성자만) ----------

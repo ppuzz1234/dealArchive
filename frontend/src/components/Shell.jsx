@@ -5,6 +5,8 @@ import { useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { SCHEDULE_KINDS, ddayOf, fmtDday, fmtMD, parseYmd, sourcingNudge, upcomingEvent } from "../lib.js";
 import { Avatar, Icon } from "./ui.jsx";
+import { createPortal } from "react-dom";
+import AvatarEditor from "./AvatarEditor.jsx";
 
 export default function Shell() {
   const { deals, schedule, me, userId } = useApp();
@@ -34,8 +36,8 @@ export default function Shell() {
             <Icon name="menu" width={20} />
           </button>
           <Link to="/" className="brand" aria-label="DealArchive 대시보드 홈">
-            <div className="brand-mark">P</div>
-            <div className="brand-text"><div className="brand-name">DealArchive</div><div className="brand-sub">PLUS 소싱 매트릭스</div></div>
+            <div className="brand-mark">딜</div>
+            <div className="brand-text"><div className="brand-name">DealArchive</div><div className="brand-sub">PLUS 딜소싱</div></div>
           </Link>
         </div>
         <nav className="nav" aria-label="주 메뉴">
@@ -139,6 +141,7 @@ function UserPicker() {
   const { users, me, setUserId, reloadUsers, toast } = useApp();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [editAvatar, setEditAvatar] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
@@ -167,6 +170,9 @@ function UserPicker() {
         <Avatar name={me?.name || "?"} />
         <span style={{ fontWeight: 600 }}>{me ? me.name : "담당자 선택"}</span>
       </button>
+      {me && <button type="button" className="gear" onClick={() => { setOpen(false); setEditAvatar(true); }} title="썸네일 바꾸기" aria-label="내 썸네일 바꾸기"><Icon name="gear" width={17} /></button>}
+      {/* 창은 body 에 띄운다 — 위쪽 바 안에 두면 바의 흐림 효과 때문에 화면 전체가 아니라 바 안에 갇힌다 */}
+      {editAvatar && me && createPortal(<AvatarEditor user={me} onClose={() => setEditAvatar(false)} />, document.body)}
       {open && (
         <div className="popover" role="menu">
           <div className="muted" style={{ fontSize: 12, padding: "4px 8px" }}>누구로 작업할까요? (로그인 도입 전 임시 선택)</div>

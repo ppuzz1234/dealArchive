@@ -5,7 +5,7 @@ import { useApp } from "../context.jsx";
 import { catName, consensus, gradeClass, fmtDate } from "../lib.js";
 import { Radar } from "./charts.jsx";
 import {
-  CalendarCheck, CaretDown, ChartScatter, X, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
+  CalendarCheck, CaretDown, ChartScatter, GearSix, X, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
   LinkSimple, List, MagnifyingGlass, Moon, Newspaper, Paperclip, PencilSimple, Sun, Trash, Vault,
 } from "@phosphor-icons/react";
 
@@ -14,7 +14,7 @@ import {
 const ICONS = {
   dash: ChartPieSlice, bi: ChartScatter, close: X, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck,
   search: MagnifyingGlass, menu: List, chevron: CaretRight, back: CaretLeft, down: CaretDown, check: Check, edit: PencilSimple, trash: Trash,
-  file: FileText, sun: Sun, moon: Moon, link: LinkSimple, msg: ChatCircleText, clip: Paperclip,
+  file: FileText, sun: Sun, moon: Moon, link: LinkSimple, msg: ChatCircleText, clip: Paperclip, gear: GearSix,
 };
 
 /* width: 한 변 크기(px). weight: regular | fill | bold … (선택된 메뉴는 fill) */
@@ -30,7 +30,11 @@ export const Grade = ({ g, lg, title, hidden }) => (
     aria-label={hidden ? "비공개" : undefined}>{hidden ? "?" : g || "TBD"}</span>
 );
 
-export const Avatar = ({ name }) => <span className="avatar" aria-hidden="true">{(name || "?").slice(-2)}</span>;
+/* 담당자 표식 — 썸네일을 올린 사람은 사진, 아니면 이름 끝 두 글자. 이름으로 담당자 목록에서 사진을 찾는다 */
+export function Avatar({ name }) {
+  const src = useApp()?.users?.find((u) => u.name === name)?.avatar;
+  return <span className={`avatar ${src ? "has-img" : ""}`} aria-hidden="true">{src ? <img src={src} alt="" /> : (name || "?").slice(-2)}</span>;
+}
 
 export function DealCard({ deal }) {
   const { meta } = useApp();

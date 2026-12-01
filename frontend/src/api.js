@@ -24,6 +24,7 @@ export const api = {
   meta: () => req("/meta"),
   users: () => req("/users"),
   addUser: (name) => req("/users", { method: "POST", body: { name } }),
+  setAvatar: (id, image) => req(`/users/${id}/avatar`, { method: "PUT", body: { image } }),
 
   deals: (status) => req(`/deals${status ? `?status=${status}` : ""}`),
   ownerGrades: (by) => req(`/deals/owner-grades${by ? `?by=${by}` : ""}`),

@@ -103,8 +103,8 @@ export default function DealDetail() {
           </div>
           <h1>{head.name}</h1>
           <div className="meta">
-            {/* 담당자를 맨 앞에 크게 — 누구의 딜인지가 가장 먼저 읽히게 한다 */}
-            <span className="owner-tag"><Avatar name={head.owner_name} /><span><small>담당자</small><b>{head.owner_name || "미지정"}</b></span></span>
+            {/* 담당자를 맨 앞에 크게 — 누구의 딜인지가 가장 먼저 읽히게 한다. '담당자' 글자는 표식 바깥 왼쪽, 표식 안은 썸네일 + 이름 */}
+            <span className="owner-wrap"><small>담당자</small><span className="owner-tag"><Avatar name={head.owner_name} /><b>{head.owner_name || "미지정"}</b></span></span>
             {head.status === "review" && <span className="chip accent">심사중</span>}
             <span className="chip">심사일 {fmtDate(head.review_date)}</span>
             {head.region && <span className="chip">{head.region}</span>}
