@@ -27,32 +27,38 @@ if (DATABASE_URL) {
     ssl: isLocal ? false : { rejectUnauthorized: false },
     max: 5,
   });
-  // 풀이 새 연결을 열 때마다 먼저 실행된다(같은 연결의 다음 쿼리보다 앞에 줄 선다). Session pooler 는 연결마다 세션이 유지된다.
-  if (SET_PATH) {
-    pool.on("connect", (client) => {
-      client.query(SET_PATH).catch((e) => console.error("search_path 설정 실패:", e.message));
-    });
-  }
+  // 풀이 새 연결을 열 때마다 search_path 를 잡는다. Session pooler 는 연결마다 세션이 유지된다.
+  // 설정이 끝난 뒤에 쿼리를 보내도록 연결별로 그 완료를 기억해 두고 기다린다
+  // (한 연결에 쿼리를 겹쳐 보내는 방식은 pg 9 에서 없어진다).
+  const ready = new WeakMap();
+  if (SET_PATH) pool.on("connect", (client) => ready.set(client, client.query(SET_PATH)));
+  const withClient = async (fn) => {
+    const client = await pool.connect();
+    try {
+      await ready.get(client);
+      return await fn(client);
+    } finally {
+      client.release();
+    }
+  };
   driver = {
     kind: "postgres",
     schema: SCHEMA,
-    query: (text, params) => pool.query(text, params),
-    exec: (sql) => pool.query(sql),
+    query: (text, params) => withClient((c) => c.query(text, params)),
+    exec: (sql) => withClient((c) => c.query(sql)),
     close: () => pool.end(),
-    async tx(fn) {
-      const client = await pool.connect();
-      try {
-        await client.query("begin");
-        const out = await fn({ query: (t, p) => client.query(t, p) });
-        await client.query("commit");
-        return out;
-      } catch (e) {
-        await client.query("rollback");
-        throw e;
-      } finally {
-        client.release();
-      }
-    },
+    tx: (fn) =>
+      withClient(async (client) => {
+        try {
+          await client.query("begin");
+          const out = await fn({ query: (t, p) => client.query(t, p) });
+          await client.query("commit");
+          return out;
+        } catch (e) {
+          await client.query("rollback");
+          throw e;
+        }
+      }),
   };
 } else {
   const { PGlite } = await import("@electric-sql/pglite");

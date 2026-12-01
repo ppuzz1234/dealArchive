@@ -130,7 +130,8 @@ gcloud run deploy dealarchive-api --region=$REGION \
   --set-env-vars=NODE_ENV=production,CORS_ORIGIN=https://프론트-도메인
 ```
 
-그다음 콘솔 > Cloud Run > dealarchive-api > **새 버전 수정 및 배포 > 변수 및 보안 비밀** 에서 환경변수를 추가합니다.
+그다음 콘솔 > Cloud Run > dealarchive-api > **컨테이너** 탭 > **변수 및 보안 비밀** 의 **변수 추가**로 환경변수를 넣고, 오른쪽 위 **다시 배포**를 누릅니다
+(콘솔 왼쪽 위의 프로젝트가 이 프로젝트인지 먼저 확인합니다. 2026-12 화면 기준 — 예전 화면에서는 "새 버전 수정 및 배포" 버튼이었습니다).
 
 | 이름 | 값 |
 |---|---|

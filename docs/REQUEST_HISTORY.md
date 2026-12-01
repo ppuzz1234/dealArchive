@@ -10,9 +10,14 @@
 ## 현재 상태 (2026-12-01 기준)
 
 - 샘플 장표(`design-preview/sample/`)는 내부 문서라 저장소에 올리지 않습니다(.gitignore). 슬라이드 업로드를 확인하려면 각자 파일을 그 폴더에 넣습니다.
-- 정해진 방향: 호스팅은 Barbell 구조(자체 백엔드 + Supabase Postgres), 백엔드는 NAS 대신 클라우드(Google Cloud Run). 실제 배포는 아직 하지 않았습니다 — [deploy/cloud/README.md](../deploy/cloud/README.md).
+- 정해진 방향: 호스팅은 Barbell 구조(자체 백엔드 + Supabase Postgres), 백엔드는 NAS 대신 클라우드(Google Cloud Run). 백엔드는 2026-12-01 에 배포했습니다 — [deploy/cloud/README.md](../deploy/cloud/README.md).
 - 남아 있는 결정:
-  - 운영 DB는 Barbell 의 Supabase 프로젝트를 같이 쓰고 전용 스키마 `dealarchive` · 전용 계정으로 분리, 백엔드는 Cloud Run 유지로 정함(34번). 코드는 준비됐지만 Supabase 에서 SQL 실행과 실제 접속 확인이 남아 있습니다.
+  - 운영 DB는 Barbell 의 Supabase 프로젝트를 같이 쓰고 전용 스키마 `dealarchive` · 전용 계정으로 분리, 백엔드는 Cloud Run 유지로 정함(34번). 코드는 준비됐고 이 PC의 `backend/.env` 에 연결 문자열도 넣었지만(37번), 기동해서 실제 접속·테이블 생성을 확인하는 일이 남아 있습니다.
+  - Cloud Run: 프로젝트 `dealarchive-prod` 의 서비스 `dealarchive-api`(서울)에 백엔드가 배포되어 동작합니다(52번). 이후 `main` 에 `backend/` 변경을 push 하면 자동 배포됩니다.
+  - Supabase 의 `dealarchive` 스키마에 테이블 8개가 만들어진 것을 확인했습니다(53번).
+  - 프론트는 Cloudflare Workers(정적 파일)로 올리기로 했습니다(57~59번). 설정 파일 `wrangler.jsonc` 는 만들었지만 실제 배포로 시험하지 못했습니다.
+  - 남은 일: 프론트 배포와 `CORS_ORIGIN` 교체(지금은 임시 localhost), Cloud Run 의 DB 계정을 전용 계정으로 바꿀지, 과금 알림 설정.
+  - **백엔드 주소가 공개 상태입니다.** 로그인이 없어 주소를 아는 사람은 누구나 API로 읽고 쓸 수 있습니다. Cloud Run 에 전용 계정(`dealarchive_app`)을 쓸지 `postgres` 계정을 쓸지도 그때 정합니다.
   - 발굴한 딜을 Barbell 의 딜·회사와 어떻게 연결할지(컬럼·이관 방식)는 미정.
   - 로그인이 없습니다. 외부에 주소를 열기 전에 접근 제한이 필요합니다.
   - 딜 아카이브의 등급 필터·정렬·분류 맵 색은 투표 평균 기준인데, 목록 배지는 담당자 등급으로 바꿨습니다(23번). 기준을 맞출지 미정.
@@ -238,3 +243,137 @@ Claude의 질문에 대한 선택: 읽는 방식은 "규칙 기반 + AI 선택",
 > 커밋하고 푸시해
 
 결과: 31~34번 변경을 한 커밋으로 `main` 에 push. [.env.example](../backend/.env.example)의 `DB_SCHEMA=dealarchive` 는 사용자가 주석을 풀어 둔 상태 그대로 올림. `backend/` 변경이 포함되어 이미지 빌드(ghcr.io)가 돌고, Cloud Run 배포는 저장소 변수 `GCP_PROJECT_ID` 가 없으면 건너뜀.
+
+### 36. 기동하면 Supabase 에 테이블이 바로 생기는지 — 08:56
+> 소스를 기동하면 supabase연결되서 바로 테이블이 생성되는거아니야?
+
+결과: 설명만(코드 변경 없음). `DATABASE_URL` 에 Supabase 연결 문자열이 들어 있을 때만 그렇다. 이 PC의 `backend/.env` 는 `DATABASE_URL` 이 모두 주석(자리표시 값)이고 `DB_SCHEMA=dealarchive` 만 켜져 있어, 지금 기동하면 Supabase 가 아니라 로컬 내장 DB의 `dealarchive` 스키마에 새로 시드된다.
+
+### 37. Barbell 을 참고해 env 설정 — 09:00 무렵
+> barbell을 참고해서 env 값 셋팅해
+
+결과: 이 PC의 `backend/.env`(git 제외 파일)에 Barbell 과 같은 Supabase Session pooler 연결 문자열(`postgres` 계정)을 `DATABASE_URL` 로 넣음. `DB_SCHEMA=dealarchive` 는 이미 켜져 있었음. 포트·CORS 는 DealArchive 값(4700 / 4699) 그대로. 저장소 파일은 바꾸지 않음.
+서버는 기동하지 않았으므로 **Supabase 에 테이블은 아직 만들어지지 않았고 접속도 확인하지 않음.** 전용 계정이 아니라 `postgres` 계정이라 권한 분리는 되지 않은 상태. 이 설정에서는 로컬 기동이 운영 DB에 읽고 쓴다.
+
+### 38. Cloud Run 셋업 — 09:02 무렵
+> 다음으로 cloud run 셋업 진행해
+
+결과: 이 PC에서는 진행하지 못함. `gcloud`·`gh` 가 설치되어 있지 않고, Google Cloud 계정 로그인과 결제 계정(카드) 연결은 사용자만 할 수 있음. Cloud Shell 에 그대로 붙여 넣을 수 있게 값(저장소 이름, 리전, 서비스 이름)을 채운 명령 묶음과 사용자가 할 일 순서를 안내함. 명령은 여전히 실행해 보지 않은 상태. 코드 변경 없음.
+
+### 39. Cloud Shell 편집기 화면이 나옴 — 09:05 무렵
+> (Cloud Shell 편집기 화면 캡처) 2번 진행과정에서 이렇게 나옴
+
+결과: 안내만(코드 변경 없음). 명령을 넣는 터미널이 아니라 편집기 화면이 열린 상태. 오른쪽 위 "터미널 열기"를 눌러 터미널에서 2번 명령을 붙여 넣도록 안내.
+
+### 40. Google Cloud 프로젝트 생성 확인 — 09:07 무렵
+> (Cloud Shell 터미널 캡처) 2번의 정보입력만우선했어
+
+결과: 안내만(코드 변경 없음). 사용자가 Cloud Shell 에서 프로젝트 `dealarchive-prod` 를 만들었고 정상 완료된 것을 화면으로 확인. 다음은 결제 계정 연결 → 3번 명령 실행.
+
+### 41. 결제 계정이 닫혀 있음 — 09:09 무렵
+> (Cloud Shell 터미널 캡처) 이상태야
+
+결과: 안내만(코드 변경 없음). 결제 계정이 `OPEN: False`(닫힌 상태)라 프로젝트에 연결해도 `billingEnabled: false`. 콘솔 > 결제에서 계정을 다시 열거나 새 결제 계정을 만든 뒤 연결 명령을 다시 실행하도록 안내. 3번 명령은 아직 실행 전.
+
+### 42. 새 결제 계정 생성 후 연결 — 09:11 무렵
+> (Cloud Shell 터미널 캡처) 현재상황
+
+결과: 안내만(코드 변경 없음). 새 결제 계정("내 결제 계정 1", 열린 상태)이 만들어졌지만 연결 명령에 닫힌 예전 계정 ID를 다시 넣어 `billingEnabled: false` 가 유지됨. 새 계정 ID로 다시 연결하도록 안내.
+
+### 43. 3번부터 다시 안내 — 09:12 무렵
+> 3번부터 다시 안내해줘
+
+결과: 안내만(코드 변경 없음). Cloud Shell 에 붙여 넣을 3번 명령 묶음(API 켜기 · 이미지 저장소 · 배포 권한 · 정리 정책 · Cloud Run 서비스)과 이후 4~5번(DB 연결 문자열, GitHub 변수)을 다시 정리. 실행 결과는 아직 받지 못함.
+
+### 44. Cloud Run 화면에 서비스가 안 보임 — 09:17 무렵
+> (Cloud Run 개요 화면 캡처) 4번하려는데 화면 이렇다
+
+결과: 안내만(코드 변경 없음). 콘솔이 다른 프로젝트("My Project 32883")를 보고 있어서 서비스가 없는 것처럼 나온 것. 위쪽 프로젝트 선택에서 `dealarchive-prod` 로 바꾸도록 안내. 3번 명령이 끝까지 성공했는지는 아직 확인하지 못함.
+
+### 45. Cloud Run 서비스 생성 확인 → DB 변수 입력 — 09:18 무렵
+> (Cloud Run 서비스 세부정보 화면 캡처) 이다음엔?
+
+결과: 안내만(코드 변경 없음). `dealarchive-prod` 프로젝트에 `dealarchive-api` 서비스가 서울 리전에 만들어진 것을 화면으로 확인(예시 이미지 상태). 다음 순서로 "컨테이너" 탭에서 `DATABASE_URL` 변수 추가 → 다시 배포 → GitHub 변수 3개 → Actions 재실행을 안내. 서비스 주소는 로그인이 없는 상태라 이 파일에 적지 않음.
+
+### 46. "새 버전 수정 및 배포" 위치 — 09:19 무렵
+> 아니 아직 "새 버전 수정 및 배포"를 열지는않았고, 첫 화면만 보여준거야
+
+결과: 안내만(코드 변경 없음). 보내 준 화면에는 그 이름의 버튼이 없고, 같은 일을 "컨테이너" 탭에서 수정한 뒤 오른쪽 위 "다시 배포"로 하게 되어 있다고 안내. 가이드의 버튼 이름이 현재 콘솔과 다름 — [deploy/cloud/README.md](../deploy/cloud/README.md) 문구는 실제 화면을 확인한 뒤 고칠 예정.
+
+### 47. `DATABASE_URL` 입력 후 다시 배포 — 09:22 무렵
+> (Cloud Run 컨테이너 탭 캡처) DATABASE_URL 넣고 다시 배포했어
+
+결과: 화면으로 확인 — 환경변수 4개(`NODE_ENV`, `DB_SCHEMA=dealarchive`, `CORS_ORIGIN`(임시 localhost), `DATABASE_URL`)가 들어갔고 배포 완료. `DATABASE_URL` 은 Barbell 과 같은 `postgres` 계정(전용 계정 아님). 이미지는 아직 예시(hello)라 DB 접속은 확인되지 않음. 다음은 GitHub 변수 3개 → Actions 재실행. [deploy/cloud/README.md](../deploy/cloud/README.md)의 콘솔 메뉴 문구를 실제 화면에 맞게 고침(미커밋).
+
+### 48. `/api/health` 에 예시 페이지가 나옴 — 09:23 무렵
+> (브라우저 캡처 — "It's running!" 예시 페이지)
+
+결과: 안내만(코드 변경 없음). Cloud Run 이 아직 예시 이미지(버전 00002)를 띄우고 있음 — GitHub Actions 의 배포가 아직 반영되지 않은 상태. GitHub 변수 3개 입력 여부와 `deploy-backend` 실행 결과를 확인하도록 안내. 재실행이 어려우면 변경을 push 해서 새 실행을 만드는 방법을 제안.
+
+### 49. Cloud Run 로그 확인 — 09:25 무렵
+> (Cloud Run 로그 화면 캡처) 7번 확인단계로 돌아가서 ,
+
+결과: 안내만(코드 변경 없음). 로그에 예시 컨테이너("Hello from Cloud Run")와 사용자가 콘솔·Cloud Shell 에서 한 작업 두 건만 있고, GitHub 배포 계정(`github-deploy`)의 배포 기록이 없음 — GitHub Actions 배포가 아직 한 번도 실행되지 않은 상태. GitHub 쪽 5~6번(변수 입력, 실행)이 먼저라고 안내.
+
+### 50. GitHub 변수 입력·실행 재안내 — 09:27 무렵
+> GitHub 쪽 5~6번 다시 변수명까지 재안내
+
+결과: 안내만(코드 변경 없음). 저장소 변수 3개(`GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`)의 이름·값과 입력 위치, `deploy-backend` 재실행 방법을 다시 정리.
+
+### 51. Re-run 버튼 위치 — 09:31 무렵
+> (GitHub Actions 실행 목록 캡처) 여기서 re-run jobs가 없는데?
+
+결과: 안내만(코드 변경 없음). 실행 목록 화면이라 버튼이 없는 것 — 맨 위 실행의 제목을 눌러 들어가면 오른쪽 위에 "Re-run all jobs"가 있다고 안내. 화면에서 저장소 이름이 `ppuzz1234/dealArchive` 로 배포 인증에 넣은 값과 같은 것도 확인.
+
+### 52. 첫 배포 완료 확인 — 09:36
+> (GitHub Actions 실행 화면 캡처) 실행완료고 다음단계확인
+
+결과: GitHub Actions 의 "Cloud Run 배포" 단계 성공을 화면으로 확인하고, 이 PC에서 배포된 주소를 직접 조회해 확인함(읽기만) — `/api/health` 정상(`dealarchive-api` 0.2.0), 딜 34건 · 담당자 6명 조회됨. 코드 변경 없음.
+확인하지 못한 것: 데이터가 Supabase 의 `dealarchive` 스키마에 들어갔는지는 API 응답만으로는 구분되지 않음(Cloud Run 로그의 `DB: postgres · schema dealarchive` 또는 Supabase Table Editor 로 확인 필요). 쓰기 동작은 운영 DB라 시험하지 않음.
+참고: 38~51번의 시각은 당시 어림으로 적었다가 Cloud Run 로그 시각(서비스 생성 09:14, 변수 입력 09:22)에 맞춰 고친 값.
+
+### 53. DB 접속 확인 + 프론트 배포 안내 — 09:40
+> (Cloud Run 로그 캡처) 확인하고 프론트 배포과정으로 넘어가서 단계별 안내
+
+결과: 로그의 `DB: postgres · schema dealarchive` 로 Supabase 접속을 확인. 이 PC에서 운영 DB를 읽기 전용으로 조회해 테이블 8개가 모두 `dealarchive` 스키마에 있고 `public` 에는 생기지 않은 것, 딜 34건 · 담당자 6명도 확인. Cloudflare Pages 로 프론트를 올리는 순서를 안내(빌드 명령 `npm run build`, 출력 `frontend/dist`, `VITE_API_BASE`, 이후 Cloud Run 의 `CORS_ORIGIN` 교체).
+로그에 pg 라이브러리의 사용 중단 경고(한 연결에 쿼리를 겹쳐 보냄)가 있어 [db.js](../backend/src/db.js)를 고침 — search_path 설정이 끝난 뒤에 쿼리를 보내도록 변경. 운영 DB에 동시 8개 조회 · 읽기 트랜잭션으로 확인했고 경고는 나오지 않음(쓰기 경로는 운영 DB라 시험하지 않음). **미커밋 — push 하면 백엔드가 다시 배포됨.**
+
+### 54. Cloudflare 빌드 설정 화면 확인 — 09:43
+> (Cloudflare "Create an app" 설정 화면 캡처) 빌드설정부터 체크
+
+결과: 안내만(코드 변경 없음). 열린 화면이 Pages 가 아니라 Workers 만들기 화면(Deploy command `npx wrangler deploy`)이라 그대로 배포하면 실패할 가능성이 높다고 안내. Barbell 과 같은 Pages 로 만들도록 뒤로 가서 Pages 진입 링크를 쓰는 방법을 권했고, Pages 진입이 안 되면 저장소에 Workers 용 설정 파일을 추가하는 대안을 제시. Cloudflare 화면은 직접 확인하지 못함.
+
+### 55. Pages 와 Workers 의 차이 — 09:45
+> pages와 workers 차이는? 기존에 난 workers로 만들었던것 같거든
+
+결과: 설명만(코드 변경 없음). 둘 다 정적 프론트를 무료로 올릴 수 있고 이 프로젝트에서 기능 차이는 없음. Pages 는 화면에서 출력 폴더만 지정, Workers 는 저장소에 설정 파일(`wrangler.jsonc`)이 필요하고 주소가 `workers.dev`. Barbell 의 운영 프론트 주소는 `pages.dev`(Pages)로 기록되어 있음. 이미 Workers 화면에 와 있으니 설정 파일을 추가해 Workers 로 가는 쪽을 제안하고 진행 여부를 물음.
+
+### 56. 정적 · 동적의 의미 — 09:47
+> 정적화면이라는것 반대로 동적인건 뭘 의미하지?
+
+결과: 설명만(코드 변경 없음). 정적 = 미리 만들어 둔 파일을 그대로 내려주는 것(이 프로젝트의 프론트), 동적 = 요청마다 서버에서 코드가 돌아 응답을 만드는 것(이 프로젝트의 백엔드 API). 화면의 데이터가 바뀌는 것은 브라우저가 백엔드를 호출해서이고, Cloudflare 에 올리는 프론트 자체는 정적 파일이라고 안내.
+
+### 57. Pages · Workers 중 요즘 방향 확인 — 09:49
+> 어떤 구조가 더 요즘 트렌드에 적합한지부터 확인해봐
+
+결과: Cloudflare 공식 문서·블로그를 검색해 확인 — 새 프로젝트는 Workers(정적 자산)를 권장하고, Pages 는 계속 지원하지만 새 기능·개선은 Workers 에만 들어간다고 밝힘. 정적 파일 요청은 두 쪽 모두 무료. 이에 따라 Workers 로 가기를 권하고, 필요한 설정 파일 [wrangler.jsonc](../wrangler.jsonc)를 저장소 루트에 만들어 둠(출력 폴더 `frontend/dist`, 경로 직접 접속 시 index.html 반환). **미커밋이고 실제 배포로 시험하지 못함.** 문서 내용은 검색 요약으로 확인했고 원문 전체를 읽지는 않음.
+
+### 58. Workers 를 쓰면 Cloud Run 분리가 무의미해지는지 — 09:50
+> workers로 기동한다면 내가 cloud run으로 백엔드를 분리한게 무의미해지는거 아닌가?
+
+결과: 설명만(코드 변경 없음). 무의미해지지 않음 — 이번에 Workers 에 올리는 것은 프론트 파일뿐이고 서버 코드는 없음. 백엔드(Express · pg · 파일 업로드)는 일반 Node 서버라 Workers 에서 그대로 돌지 않아 옮기려면 다시 써야 함. 나중에 Workers 로 합치는 것은 가능하지만 별도 이식 작업이라고 안내.
+
+### 59. Workers 기준 설정 방법 안내 — 09:51
+> workers 기준으로 설정방법 안내해
+
+결과: 안내만(코드 변경 없음). 순서: ① [wrangler.jsonc](../wrangler.jsonc) push(아직 미커밋 — 이 파일이 GitHub 에 없으면 배포 실패) → ② Cloudflare "Create an app" 화면에서 프로젝트 이름 `dealarchive`, 빌드 `npm run build`, 배포 `npx wrangler deploy`, 변수 `VITE_API_BASE` → ③ 나온 `workers.dev` 주소를 Cloud Run 의 `CORS_ORIGIN` 에 반영 → ④ 화면 확인. push 는 요청을 받은 뒤에 하기로 하고 대기.
+
+### 60. Cloudflare 첫 배포 실패 — 09:54
+> (Cloudflare 빌드 로그 캡처) 이러
+
+결과: 안내만(코드 변경 없음). 빌드(`npm run build`)는 성공했고 배포 단계(`npx wrangler deploy`)에서 실패 — 저장소에 설정 파일이 없어 wrangler 가 프로젝트를 자동으로 찾으려다 "워크스페이스 루트에서 실행됨" 오류로 멈춤. 원인은 [wrangler.jsonc](../wrangler.jsonc)가 아직 push 되지 않은 것. push 후 Cloudflare 에서 재시도하면 된다고 안내하고 push 요청을 기다림.
+
+### 61. 커밋과 push — 09:56
+> 커밋하고 푸시해
+
+결과: 36~61번 기록, Workers 설정 파일 [wrangler.jsonc](../wrangler.jsonc), DB 연결 경고 수정([db.js](../backend/src/db.js)), 배포 가이드 문구를 한 커밋으로 `main` 에 push. `backend/` 변경이 포함되어 백엔드가 Cloud Run 에 다시 배포되고, Cloudflare 도 이 push 로 다시 빌드됨.

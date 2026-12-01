@@ -1,0 +1,12 @@
+// Cloudflare Workers 로 프론트(정적 파일)를 올리기 위한 설정 — 서버 코드는 없다(백엔드는 Cloud Run).
+// Cloudflare 가 main push 때 `npm run build` 후 `npx wrangler deploy` 를 실행하며 이 파일을 읽는다.
+{
+  // Cloudflare 대시보드의 프로젝트 이름과 같아야 한다 (다르면 배포가 실패한다)
+  "name": "dealarchive",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./frontend/dist",
+    // /bi, /deals/3 같은 주소를 직접 열거나 새로고침해도 index.html 을 내려준다 (React Router 용)
+    "not_found_handling": "single-page-application"
+  }
+}
