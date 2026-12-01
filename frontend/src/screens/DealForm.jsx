@@ -1,6 +1,7 @@
 /* 딜 등록 / 편집 — 이력서처럼 정해진 항목을 채우면 구조화된 데이터로 축적된다.
    신규 등록 시 작성 중 내용은 브라우저에 자동 보관(새로고침해도 유지)되고,
    '임시저장'을 누르면 상품명으로 목록에 남아 왼쪽 단계 목록 아래에서 다시 열 수 있다(이 브라우저에만 저장, 첨부 파일 제외).
+   작성 중 내용과 임시저장 목록은 담당자별로 따로 보관한다 — 같은 브라우저에서 담당자를 바꾸면 그 사람의 것만 보인다.
    '슬라이드 업로드'에 딜 심사 노트(.pptx, 딜 1건 = 2장)를 넣으면 장표를 읽어 딜마다 임시저장 항목을 만든다(slides.js). */
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -13,8 +14,9 @@ import { PlanView, SlidesButton } from "../components/Slides.jsx";
 import { readDeals } from "../slides.js";
 import Select from "../components/Select.jsx";
 
-const DRAFT_KEY = "da.draft";     // 작성 중인 화면 그대로(자동)
-const DRAFTS_KEY = "da.drafts";   // 임시저장 목록 [{ id, name, saved_at, data }]
+const DRAFT_KEY = "da.draft";     // 작성 중인 화면 그대로(자동) — 실제 키는 담당자별: da.draft.u{담당자 id}
+const DRAFTS_KEY = "da.drafts";   // 임시저장 목록 [{ id, name, saved_at, data }] — 실제 키는 da.drafts.u{담당자 id}
+const keyOf = (base, uid) => `${base}.u${uid || 0}`;   // 담당자를 고르지 않은 상태는 u0
 const EMPTY = {
   draft_id: "",                   // 임시저장 목록에서 연 글이면 그 id
   name: "", category: "", subcategory: "", region: "", vehicle: "", sourcing_model: "", tags: "",
@@ -36,21 +38,42 @@ const fromDeal = (d) => {
   };
 };
 
-const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || null; } catch { return null; } };
-const writeDraft = (v) => { try { v ? localStorage.setItem(DRAFT_KEY, JSON.stringify(v)) : localStorage.removeItem(DRAFT_KEY); } catch { /* 저장 불가 */ } };
+const readDraft = (uid) => { try { return JSON.parse(localStorage.getItem(keyOf(DRAFT_KEY, uid))) || null; } catch { return null; } };
+const writeDraft = (uid, v) => { try { v ? localStorage.setItem(keyOf(DRAFT_KEY, uid), JSON.stringify(v)) : localStorage.removeItem(keyOf(DRAFT_KEY, uid)); } catch { /* 저장 불가 */ } };
 
-const readDrafts = () => { try { const v = JSON.parse(localStorage.getItem(DRAFTS_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
+const readDrafts = (uid) => { try { const v = JSON.parse(localStorage.getItem(keyOf(DRAFTS_KEY, uid))); return Array.isArray(v) ? v : []; } catch { return []; } };
+/* 담당자 구분 없이 저장하던 예전 값(da.draft · da.drafts)은 주인을 알 수 없다 — 그 뒤 이 브라우저에서 처음 딜 등록 화면을 연 담당자의 것으로 한 번 옮긴다 */
+const adoptLegacy = (uid) => {
+  if (!uid) return;
+  try {
+    for (const base of [DRAFT_KEY, DRAFTS_KEY]) {
+      const old = localStorage.getItem(base);
+      if (old == null) continue;
+      const k = keyOf(base, uid), cur = localStorage.getItem(k);
+      if (base === DRAFTS_KEY && cur) localStorage.setItem(k, JSON.stringify([...JSON.parse(cur), ...JSON.parse(old)]));
+      else if (!cur) localStorage.setItem(k, old);
+      localStorage.removeItem(base);
+    }
+  } catch { /* 저장 불가 · 깨진 값 — 그대로 둔다 */ }
+};
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fmtSaved = (t) => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
+/* 신규 등록 화면은 담당자가 바뀌면 새로 만든다 — 앞사람이 쓰던 내용·임시저장이 화면에 남지 않게 */
 export default function DealForm() {
+  const { id } = useParams();
+  const { userId } = useApp();
+  return <DealFormBody key={id ? "edit" : `new-${userId || 0}`} />;
+}
+
+function DealFormBody() {
   const { id } = useParams();
   const isEdit = !!id;
   const { meta, userId, run, reloadDeals, toast } = useApp();
   const nav = useNavigate();
-  const [f, setF] = useState(() => (isEdit ? null : { ...EMPTY, ...(readDraft() || {}) }));
+  const [f, setF] = useState(() => { if (isEdit) return null; adoptLegacy(userId); return { ...EMPTY, ...(readDraft(userId) || {}) }; });
   const [files, setFiles] = useState([]);
-  const [drafts, setDrafts] = useState(readDrafts);
+  const [drafts, setDrafts] = useState(() => readDrafts(userId));
   const [saving, setSaving] = useState(false);
   const fileInput = useRef(null);
   const slideInput = useRef(null);
@@ -60,7 +83,7 @@ export default function DealForm() {
   const [useAi, setUseAi] = useState(false);
 
   useEffect(() => { if (isEdit) api.deal(id).then((d) => setF(fromDeal(d))).catch((e) => toast(e.message, "error")); }, [id, isEdit, toast]);
-  useEffect(() => { if (!isEdit && f) writeDraft(f); }, [f, isEdit]);
+  useEffect(() => { if (!isEdit && f) writeDraft(userId, f); }, [f, isEdit, userId]);
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const cat = meta?.categories.find((c) => c.id === f?.category);
@@ -105,7 +128,7 @@ export default function DealForm() {
     }, isEdit ? "저장했습니다" : "딜을 등록했습니다 — 심사 보드에서 투표를 받을 수 있어요");
     setSaving(false);
     if (out) {
-      if (!isEdit) { writeDraft(null); if (f.draft_id) putDrafts(drafts.filter((d) => d.id !== f.draft_id)); }
+      if (!isEdit) { writeDraft(userId, null); if (f.draft_id) putDrafts(drafts.filter((d) => d.id !== f.draft_id)); }
       await reloadDeals();
       nav(`/deals/${out.id}`);
     }
@@ -113,7 +136,7 @@ export default function DealForm() {
 
   const putDrafts = (next) => {
     setDrafts(next);
-    try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(next)); return true; } catch { return false; }
+    try { localStorage.setItem(keyOf(DRAFTS_KEY, userId), JSON.stringify(next)); return true; } catch { return false; }
   };
   // 임시저장하지 않은 변경이 있는지 — 다른 글을 열거나 새로 쓰기 전에 확인한다
   const savedDraft = drafts.find((d) => d.id === f.draft_id);
@@ -184,7 +207,7 @@ export default function DealForm() {
 
   const resetDraft = () => {
     if (dirty && !confirm("임시저장하지 않은 내용은 사라집니다. 새로 쓸까요?")) return;
-    writeDraft(null); setF({ ...EMPTY }); setFiles([]);
+    writeDraft(userId, null); setF({ ...EMPTY }); setFiles([]);
   };
 
   return (
