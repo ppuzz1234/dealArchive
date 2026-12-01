@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { GRADE_IDS, consensus, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, sourcingNudge, toYmd, upcomingEvent } from "../lib.js";
 import { ChartCard, GradeLegend, GradeStackBars, HBars, Heatmap, SeqLegend, TT, Treemap } from "../components/charts.jsx";
 import { Avatar, Grade, Loading, Empty } from "../components/ui.jsx";
+import { NEED_NONE, needsOf } from "../needs.js";
 
 export default function Dashboard() {
   const { meta, deals, schedule, userId } = useApp();
@@ -16,6 +17,10 @@ export default function Dashboard() {
   // 딜 맵 색 = 대분류별 담당자 등급 평균. 비공개 등급이 섞여 있어 서버가 계산한 결과만 받는다 (null 불러오는 중 · false 실패)
   const [ownerGrades, setOwnerGrades] = useState(null);
   useEffect(() => { api.ownerGrades().then(setOwnerGrades).catch(() => setOwnerGrades((x) => x || false)); }, [deals]);
+  // 딜 맵 관점 — product: 상품 분류(대분류) · need: 전략 관점(주 접점 고객 니즈, BI '전략적 접근'과 같은 묶음). 니즈별 등급도 서버 계산값
+  const [mapBy, setMapBy] = useState("product");
+  const [needGrades, setNeedGrades] = useState(null);
+  useEffect(() => { if (mapBy === "need") api.ownerGrades("need").then(setNeedGrades).catch(() => setNeedGrades((x) => x || false)); }, [deals, mapBy]);
 
   const view = useMemo(() => {
     if (!meta || !deals) return null;
@@ -25,6 +30,10 @@ export default function Dashboard() {
       for (const d of list) counts[consensus(d) || "none"] += 1;
       return { c, list, counts, metrics: metricAverages(meta, list) };
     }).filter((x) => x.list.length);
+
+    // 주 접점 니즈별 묶음 — 니즈가 없는 딜은 '니즈 미지정'
+    const defs = meta.needs || [];
+    const byNeed = [...defs, NEED_NONE].map((n) => ({ n, list: deals.filter((d) => (needsOf(d, defs)[0] || NEED_NONE.id) === n.id) })).filter((x) => x.list.length);
 
     const regions = meta.regions.map((r) => ({ key: r, label: r, value: deals.filter((d) => d.region === r).length })).filter((r) => r.value).sort((a, b) => b.value - a.value);
     const owners = Object.values(deals.reduce((acc, d) => {
@@ -37,7 +46,7 @@ export default function Dashboard() {
     const review = deals.filter((d) => d.status === "review");
     const top = [...deals].filter((d) => d.avg_score != null).sort((a, b) => b.avg_score - a.avg_score || b.vote_count - a.vote_count).slice(0, 6);
     return {
-      byCat, regions, owners, review, top,
+      byCat, byNeed, regions, owners, review, top,
       mix: deals.reduce((m, d) => { m[consensus(d) || "none"] += 1; return m; }, { A: 0, "B+": 0, B: 0, C: 0, none: 0 }),
       aCount: deals.filter((d) => consensus(d) === "A").length,
       pending: userId ? review.filter((d) => !d.my_grade).length : null,
@@ -50,6 +59,13 @@ export default function Dashboard() {
   const nudge = sourcingNudge(schedule, userId);
   const toCat = (id) => nav(`/deals?cat=${id}`);
   const ownerGrade = (id) => (ownerGrades ? ownerGrades[id] || "미평가" : "-");
+  const byNeedView = mapBy === "need" && !!meta.needs;
+  const mapGrades = byNeedView ? needGrades : ownerGrades;
+  // 관점에 따라 타일 묶음만 바꾼다: [id, 이름, 딜 목록, 누르면 갈 곳, 툴팁 덧붙임]
+  const mapGroups = byNeedView
+    ? view.byNeed.map((x) => ({ id: x.n.id, name: x.n.name, list: x.list, go: () => nav(x.n.id === NEED_NONE.id ? "/bi" : `/bi?need=${x.n.id}`), extra: x.n.id === NEED_NONE.id ? ["니즈", "미지정"] : ["함께 닿는 딜까지", `${deals.filter((d) => needsOf(d, meta.needs).includes(x.n.id)).length}건`] }))
+    : view.byCat.map((x) => ({ id: x.c.id, name: x.c.name, list: x.list, go: () => toCat(x.c.id), extra: ["소분류", `${new Set(x.list.map((d) => d.subcategory)).size}개`] }));
+  const mapGrade = (id) => (mapGrades ? mapGrades[id] || "미평가" : "-");
 
   return (
     <>
@@ -83,28 +99,35 @@ export default function Dashboard() {
 
       <div className="grid g-main">
         <ChartCard
-          title="분류별 딜 맵" hint="면적 = 딜 수 · 색 = 담당자 등급 평균. 타일을 누르면 해당 분류로 이동"
+          title={byNeedView ? "니즈별 딜 맵" : "분류별 딜 맵"}
+          hint={byNeedView ? "면적 = 딜 수(주 접점 니즈 기준) · 색 = 담당자 등급 평균. 타일을 누르면 전략적 접근으로 이동" : "면적 = 딜 수 · 색 = 담당자 등급 평균. 타일을 누르면 해당 분류로 이동"}
           legend={<GradeLegend />}
-          table={{ columns: ["대분류", "딜 수", "담당자 등급 평균"], rows: view.byCat.map((x) => [x.c.name, x.list.length, ownerGrade(x.c.id)]) }}
+          right={meta.needs && (
+            <button type="button" className="btn ghost sm view-toggle" onClick={() => setMapBy(byNeedView ? "product" : "need")}
+              title={byNeedView ? "상품 분류(대분류) 기준으로 보기" : "고객 니즈 기준으로 보기"}>
+              {byNeedView ? "상품관점" : "전략관점"}
+            </button>
+          )}
+          table={{ columns: [byNeedView ? "고객 니즈" : "대분류", "딜 수", "담당자 등급 평균"], rows: mapGroups.map((x) => [x.name, x.list.length, mapGrade(x.id)]) }}
         >
-          {ownerGrades ? (
+          {mapGrades ? (
             <Treemap
               height={330}
               gradeLabel="담당자 등급 평균"
-              onSelect={(t) => toCat(t.key)}
-              items={view.byCat.map((x) => {
-                const g = ownerGrades[x.c.id] || null;
+              onSelect={(t) => mapGroups.find((g) => g.id === t.key)?.go()}
+              items={mapGroups.map((x) => {
+                const g = mapGrades[x.id] || null;
                 return {
-                  key: x.c.id, label: x.c.name, value: x.list.length, grade: g,
+                  key: x.id, label: x.name, value: x.list.length, grade: g,
                   sub: `${x.list.length}건 · 평균 ${g || "-"}`,
                   subShort: g ? `평균 ${g}` : "미평가",
-                  tooltip: <TT title={x.c.name} rows={[["딜 수", `${x.list.length}건`], ["담당자 등급 평균", g || "미평가"], ["소분류", `${new Set(x.list.map((d) => d.subcategory)).size}개`]]} />,
+                  tooltip: <TT title={x.name} rows={[["딜 수", `${x.list.length}건`], ["담당자 등급 평균", g || "미평가"], x.extra]} />,
                 };
               })}
             />
           ) : (
             <div style={{ minHeight: 330 }}>
-              {ownerGrades === false && <Empty title="딜 맵을 불러오지 못했습니다">잠시 후 새로고침해 주세요</Empty>}
+              {mapGrades === false && <Empty title="딜 맵을 불러오지 못했습니다">잠시 후 새로고침해 주세요</Empty>}
             </div>
           )}
         </ChartCard>

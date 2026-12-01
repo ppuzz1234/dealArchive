@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BI 파이프라인 맵 — "전략적 접근" 보기 시안</title>
+<style>
+/* 시안: 파이프라인 맵 카드에 세 번째 보기 "전략적 접근"을 더한다.
+   세로 = 전략 방향(대분류) 레인, 가로 = 전략 방향 → 딜 → 아이디어 → 심사 → 선정 → 구조화 → 출시(상품).
+   색·글꼴은 frontend/src/styles.css 의 토큰을 그대로 옮겼다(단계 램프 --st-*). */
+@font-face { font-family: "LifePlus"; src: url("../frontend/public/fonts/body/LIFEPLUS%20MEDIUM.TTF") format("truetype"); font-weight: 400 500; }
+@font-face { font-family: "LifePlus"; src: url("../frontend/public/fonts/heading/LIFEPLUS%20BOLD.TTF") format("truetype"); font-weight: 600 800; }
+:root {
+  color-scheme: light;
+  --bg: #f6f4f0; --panel: #fffefc; --panel-2: #f1eee8; --line: #e6e1d8; --line-strong: #d6d0c4;
+  --txt: #1b1a17; --txt-2: #5c574e; --txt-3: #7a7468;
+  --accent: #e8681a; --accent-ink: #b24a0c; --accent-soft: #fbeadb;
+  --grid: #e9e5dd;
+  --st-1: #86abdc; --st-2: #5a8acb; --st-3: #2f5fa8; --st-4: #214782; --st-5: #14315e; --st-hold: #cfc8bb;
+  --shadow: 0 1px 0 rgba(60,45,20,.04), 0 8px 24px -12px rgba(60,45,20,.14);
+  --shadow-lg: 0 16px 40px -8px rgba(60,45,20,.22);
+  --font: "LifePlus", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1116; --panel: #161b22; --panel-2: #1b222b; --line: #2a313b; --line-strong: #3a434f;
+  --txt: #eaf1f5; --txt-2: #9daab8; --txt-3: #6b7784;
+  --accent: #f37321; --accent-ink: #f89b6c; --accent-soft: rgba(243,115,33,.14);
+  --grid: #2a313b;
+  --st-1: #1d6a61; --st-2: #23877a; --st-3: #4fae9c; --st-4: #7ccbb9; --st-5: #cdeee6; --st-hold: #4a5360;
+  --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 16px 40px rgba(0,0,0,.55);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--txt); font-family: var(--font); font-size: 13.5px; line-height: 1.45; }
+.wrap { max-width: 1480px; margin: 0 auto; }
+.note { color: var(--txt-2); font-size: 13px; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.note b { color: var(--txt); }
+.card { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); }
+.card-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; flex-wrap: wrap; }
+.card-head h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
+.hint { color: var(--txt-3); font-size: 12.5px; }
+.right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.card-body { padding: 14px 20px 20px; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: transparent; padding: 0 12px; height: 30px; cursor: pointer; color: var(--txt-2); font: inherit; font-size: 12.5px; font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--accent-ink); }
+.btn { border: 1px solid var(--line-strong); background: var(--panel); color: var(--txt-2); border-radius: 10px; height: 30px; padding: 0 12px; font: inherit; font-size: 12.5px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--txt-2); font-size: 12px; margin-bottom: 10px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.legend i.ln { width: 22px; height: 3px; border-radius: 2px; }
+.scroll { overflow-x: auto; }
+svg { display: block; font-family: var(--font); }
+svg text { fill: var(--txt); }
+.h-st { font-size: 13px; font-weight: 700; }
+.h-ct { font-size: 11.5px; fill: var(--txt-3); }
+.h-col { font-size: 11.5px; font-weight: 700; fill: var(--txt-3); letter-spacing: .02em; }
+.cat-nm { font-size: 13px; font-weight: 700; }
+.cat-sub { font-size: 11.5px; fill: var(--txt-3); }
+.deal-nm { font-size: 12.5px; fill: var(--txt); }
+.deal-nm.idle { fill: var(--txt-2); }
+.deal-nm.hold { fill: var(--txt-3); }
+.tag { font-size: 11px; font-weight: 700; }
+.row-hit { fill: transparent; cursor: pointer; }
+.row:hover .row-bg { fill: var(--panel-2); }
+.row-bg { fill: transparent; }
+.tooltip { position: fixed; z-index: 10; pointer-events: none; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: var(--shadow-lg); padding: 9px 11px; font-size: 12.5px; min-width: 190px; max-width: 280px; }
+.tt-title { font-weight: 700; margin-bottom: 5px; }
+.tt-row { display: flex; justify-content: space-between; gap: 16px; color: var(--txt-2); }
+.tt-row b { color: var(--txt); font-weight: 600; }
+.foot { color: var(--txt-3); font-size: 12px; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="note">
+    <span><b>시안</b> — Business Intelligence › 파이프라인 맵 › "전략적 접근" 보기</span>
+    <span class="seg" role="group" aria-label="데이터">
+      <button data-mode="real" class="on">실제 데이터</button>
+      <button data-mode="demo">예시 진행 상태(가상)</button>
+    </span>
+    <span class="seg" role="group" aria-label="테마">
+      <button data-theme-btn="light" class="on">라이트</button>
+      <button data-theme-btn="dark">다크</button>
+    </span>
+  </p>
+
+  <section class="card">
+    <div class="card-head">
+      <h3>파이프라인 맵</h3>
+      <span class="hint">전략 방향에서 딜이 갈라져 나와 단계를 밟아 상품이 되기까지. 줄 하나 = 사업 1건</span>
+      <div class="right">
+        <span class="seg" role="group" aria-label="보기 방식">
+          <button title="지금의 대분류 × 단계 점 지도 (시안에서는 동작하지 않음)">분포</button>
+          <button class="on">전략적 접근</button>
+        </span>
+        <button class="btn" title="시안에서는 동작하지 않음">표로 보기</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="legend" id="legend"></div>
+      <div class="scroll"><div id="chart"></div></div>
+      <p class="foot" id="foot"></p>
+    </div>
+  </section>
+</div>
+<div class="tooltip" id="tip" hidden></div>
+
+<script>
+const DATA = {"stages":[{"id":"ideation","name":"아이디어","desc":"소싱·아이디에이션 단계의 후보 풀"},{"id":"review","name":"심사","desc":"신규 딜 심사·투표 진행 중"},{"id":"selected","name":"선정","desc":"추진 대상으로 선정","manual":true},{"id":"structuring","name":"구조화","desc":"상품 구조화·실행 준비 진행 중","manual":true},{"id":"launched","name":"출시","desc":"상품 출시 완료","manual":true},{"id":"hold","name":"보류","desc":"추진 보류·중단","manual":true,"off":true}],"cats":[{"id":"credit","name":"크레딧·구조화"},{"id":"real_asset","name":"실물자산·원자재"},{"id":"infra","name":"인프라·에너지전환"},{"id":"real_estate","name":"부동산·레저"},{"id":"passion","name":"패션자산·IP"},{"id":"insurance","name":"보험·연금"},{"id":"liquid_alt","name":"리퀴드 얼터너티브"},{"id":"digital","name":"디지털자산"},{"id":"private_markets","name":"사모시장·GP"},{"id":"wm","name":"WM 솔루션·플랫폼"}],"deals":[{"id":1,"no":1,"name":"ABF 에버그린 펀드","cat":"credit","stage":null,"status":"archived","owner":"김대원","score":3.5},{"id":2,"no":2,"name":"스포츠 구단 지분 펀드","cat":"passion","stage":null,"status":"archived","owner":"김대원","score":2.67},{"id":3,"no":3,"name":"로열티 펀드","cat":"passion","stage":null,"status":"archived","owner":"김대원","score":3.33},{"id":4,"no":4,"name":"구리 실물보유 신탁","cat":"real_asset","stage":null,"status":"archived","owner":"김대원","score":3.17},{"id":5,"no":5,"name":"버퍼 ETF","cat":"liquid_alt","stage":"selected","status":"archived","owner":"김대원","score":4.17},{"id":6,"no":6,"name":"RILA (등록형 지수연동 연금)","cat":"insurance","stage":null,"status":"archived","owner":"김대원","score":3.5},{"id":7,"no":7,"name":"매니지드 퓨처스 복제 ETF (DBMF)","cat":"liquid_alt","stage":"selected","status":"archived","owner":"김대원","score":3.17},{"id":8,"no":8,"name":"캣본드(재해채권) 펀드","cat":"credit","stage":null,"status":"archived","owner":"김대원","score":3.33},{"id":9,"no":9,"name":"GP 지분(운용사 지분) 펀드","cat":"private_markets","stage":null,"status":"archived","owner":"김대원","score":2.83},{"id":10,"no":10,"name":"비트코인 프리미엄 인컴 ETF (BITA)","cat":"digital","stage":null,"status":"archived","owner":"김대원","score":3},{"id":11,"no":11,"name":"공·사모 혼합 신용 ETF (PRIV)","cat":"credit","stage":null,"status":"archived","owner":"김대원","score":2.67},{"id":12,"no":12,"name":"140/40 확장형 주식 전략","cat":"liquid_alt","stage":null,"status":"archived","owner":"김대원","score":2.67},{"id":13,"no":13,"name":"Yellow Cake 우라늄","cat":"real_asset","stage":"structuring","status":"archived","owner":"한지웅","score":3.5},{"id":14,"no":14,"name":"폴란드 PKO SRT","cat":"credit","stage":null,"status":"archived","owner":"한지웅","score":2},{"id":15,"no":15,"name":"음악 저작권료 ABS","cat":"passion","stage":null,"status":"archived","owner":"한지웅","score":2.83},{"id":16,"no":16,"name":"튀르키예 DPR 유동화","cat":"credit","stage":null,"status":"archived","owner":"한지웅","score":2.5},{"id":17,"no":17,"name":"아람코 Jafurah 리스백","cat":"infra","stage":null,"status":"archived","owner":"한지웅","score":2.67},{"id":18,"no":18,"name":"인도네시아 INA 유료도로","cat":"infra","stage":null,"status":"archived","owner":"한지웅","score":2.17},{"id":19,"no":19,"name":"스톡홀름 BECCS 탄소제거","cat":"infra","stage":null,"status":"archived","owner":"한지웅","score":2.17},{"id":20,"no":20,"name":"사우디 SRC RMBS","cat":"credit","stage":null,"status":"archived","owner":"한지웅","score":2},{"id":21,"no":21,"name":"필리핀 석탄 조기폐쇄 ETM","cat":"infra","stage":null,"status":"archived","owner":"한지웅","score":1.67},{"id":22,"no":22,"name":"선·후순위 사모신용 토큰 볼트","cat":"digital","stage":null,"status":"archived","owner":"한지웅","score":2.83},{"id":23,"no":23,"name":"K-자산 무기한 선물 마켓 볼트","cat":"digital","stage":null,"status":"archived","owner":"한지웅","score":3.33},{"id":24,"no":24,"name":"갤러리 인수형 사모펀드","cat":"passion","stage":null,"status":"archived","owner":"기정현","score":3},{"id":25,"no":25,"name":"목표값 도달형 외화보험","cat":"insurance","stage":null,"status":"archived","owner":"김대원","score":3.5},{"id":26,"no":26,"name":"부동산 시큐리티 토큰","cat":"real_estate","stage":null,"status":"archived","owner":"김대원","score":2.5},{"id":27,"no":27,"name":"HNW 컬렉터 보험 (가칭)","cat":"insurance","stage":null,"status":"archived","owner":"김정민","score":3.67},{"id":28,"no":28,"name":"스트라디바리우스 신디케이트","cat":"passion","stage":null,"status":"archived","owner":"홍성환","score":3},{"id":29,"no":29,"name":"위성 리스백","cat":"infra","stage":null,"status":"archived","owner":"홍성환","score":3.33},{"id":30,"no":30,"name":"PLUS 오너스 클럽 1호","cat":"real_estate","stage":null,"status":"archived","owner":"조영광","score":3.33},{"id":31,"no":31,"name":"PLUS 두바이 트로피 1호","cat":"real_estate","stage":null,"status":"archived","owner":"조영광","score":2.83},{"id":32,"no":32,"name":"PLUS 목적성 증여 플랜","cat":"wm","stage":null,"status":"archived","owner":"조영광","score":3.33},{"id":33,"no":33,"name":"PLUS 디지털 패밀리오피스","cat":"wm","stage":null,"status":"archived","owner":"조영광","score":3.17},{"id":34,"no":34,"name":"PLUS FO 플랫폼 (EAM · EFM)","cat":"wm","stage":null,"status":"archived","owner":"조영광","score":3.33}]};
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+};
+const flow = DATA.stages.filter((s) => !s.off);            // 아이디어 → 출시
+const stIdx = (id) => flow.findIndex((s) => s.id === id);
+const stageOf = (d) => d.stage || (d.status === "review" ? "review" : "ideation");
+const stName = (id) => DATA.stages.find((s) => s.id === id)?.name || id;
+
+/* 예시 진행 상태 — 종합 점수 순으로 단계를 가상 배정(화면 모양을 보기 위한 것, 실제 값 아님) */
+function demoStages() {
+  const sorted = [...DATA.deals].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.id - b.id);
+  const plan = [["launched", 3], ["structuring", 4], ["selected", 5], ["review", 7]];
+  const map = {};
+  let i = 0;
+  for (const [id, n] of plan) for (let k = 0; k < n; k++) map[sorted[i++].id] = id;
+  map[sorted[i + 2].id] = "hold";
+  return map;
+}
+const DEMO = demoStages();
+let mode = "real";
+
+/* 폭에 맞춰 이름 줄임 — 한글 12.5px, 영문·숫자는 약 0.56배 */
+function fit(text, maxPx, size = 12.5) {
+  let w = 0, out = "";
+  for (const ch of text) {
+    const cw = /[ᄀ-￿]/.test(ch) ? size : size * 0.56;
+    if (w + cw > maxPx - size) return out.trimEnd() + "…";
+    w += cw; out += ch;
+  }
+  return out;
+}
+
+function render() {
+  const host = document.getElementById("chart");
+  const W = Math.max(1040, host.parentElement.clientWidth);
+  const CAT_W = 196, LINK_W = 60, NAME_W = 236, PAD_R = 76;
+  const RH = 26, LANE_PAD = 9, LANE_GAP = 10, TOP = 58;
+  const x0 = CAT_W + LINK_W, xTrack = x0 + NAME_W;
+  const colW = (W - xTrack - PAD_R) / (flow.length - 0.5);
+  const cx = (i) => xTrack + colW * (i + 0.5);
+
+  const deals = DATA.deals.map((d) => {
+    const st = mode === "demo" ? (DEMO[d.id] || "ideation") : stageOf(d);
+    return { ...d, st, hold: st === "hold", idx: st === "hold" ? 0 : stIdx(st) };
+  });
+  const lanes = DATA.cats.map((c) => ({
+    ...c,
+    deals: deals.filter((d) => d.cat === c.id).sort((a, b) => (a.hold - b.hold) || b.idx - a.idx || (b.score ?? 0) - (a.score ?? 0)),
+  })).filter((l) => l.deals.length);
+
+  let y = TOP;
+  for (const l of lanes) { l.y = y; l.h = l.deals.length * RH + LANE_PAD * 2; y += l.h + LANE_GAP; }
+  const H = y - LANE_GAP + 8;
+
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "전략 방향별로 딜이 단계를 밟아 상품이 되는 흐름" });
+
+  // 머리줄
+  svg.append(el("text", { x: 14, y: 24, class: "h-col" }, "전략 방향"));
+  svg.append(el("text", { x: x0 + 8, y: 24, class: "h-col" }, "딜"));
+  flow.forEach((s, i) => {
+    const n = deals.filter((d) => !d.hold && d.idx === i).length;
+    svg.append(el("text", { x: cx(i), y: 22, "text-anchor": "middle", class: "h-st" }, `${i + 1}. ${s.name}`));
+    svg.append(el("text", { x: cx(i), y: 40, "text-anchor": "middle", class: "h-ct" }, i === flow.length - 1 ? `${n}건 · 상품` : `${n}건`));
+    if (i) svg.append(el("text", { x: cx(i) - colW / 2, y: 23, "text-anchor": "middle", class: "h-ct" }, "›"));
+    svg.append(el("line", { x1: cx(i), x2: cx(i), y1: TOP - 6, y2: H - 6, stroke: "var(--grid)", "stroke-width": 1 }));
+  });
+
+  for (const l of lanes) {
+    const mid = l.y + l.h / 2;
+    const moving = l.deals.filter((d) => !d.hold && d.idx >= 2).length;
+    const launched = l.deals.filter((d) => d.st === "launched").length;
+
+    // 전략 방향 블록
+    svg.append(el("rect", { x: 0, y: l.y, width: CAT_W, height: l.h, rx: 10, fill: "var(--panel-2)" }));
+    const one = l.h < 40;
+    svg.append(el("text", { x: 14, y: one ? mid + 4.5 : mid - 3, class: "cat-nm" }, l.name));
+    const sub = `${l.deals.length}건` + (moving ? ` · 선정 이후 ${moving}` : "") + (launched ? ` · 출시 ${launched}` : "");
+    if (one) svg.append(el("text", { x: CAT_W - 12, y: mid + 4, "text-anchor": "end", class: "cat-sub" }, `${l.deals.length}건`));
+    else svg.append(el("text", { x: 14, y: mid + 15, class: "cat-sub" }, sub));
+
+    // 연결선은 아이디어 단계(옅은 선)를 먼저, 진행된 건(색 선)을 나중에 그려 위에 오게 한다
+    const order = [...l.deals.keys()].sort((a, b) => l.deals[a].idx - l.deals[b].idx);
+    const rows = [];
+    l.deals.forEach((d, i) => {
+      const ry = l.y + LANE_PAD + i * RH + RH / 2;
+      const g = el("g", { class: "row" });
+      g.append(el("rect", { class: "row-bg", x: x0 - 2, y: ry - RH / 2 + 1, width: W - x0 + 2, height: RH - 2, rx: 6 }));
+      rows[i] = { g, ry, d };
+    });
+    for (const i of order) {
+      const { ry, d } = rows[i];
+      const active = !d.hold && d.idx >= 1;
+      svg.append(el("path", {
+        d: `M${CAT_W},${mid} C${CAT_W + LINK_W * 0.55},${mid} ${CAT_W + LINK_W * 0.45},${ry} ${x0},${ry}`,
+        fill: "none", stroke: active ? "var(--st-1)" : "var(--line-strong)", "stroke-width": active ? 2 : 1.25, "stroke-linecap": "round",
+      }));
+    }
+    for (const { g, ry, d } of rows) {
+      const active = !d.hold && d.idx >= 1;
+      const nameW = NAME_W - 22;
+      g.append(el("text", { x: x0 + 8, y: ry + 4.5, class: `deal-nm ${d.hold ? "hold" : active ? "" : "idle"}`, "font-weight": active ? 700 : 500 }, fit(d.name, nameW)));
+
+      // 앞으로 갈 길(옅은 선) → 지나온 길(단계 색 선) → 지나온 단계 점 → 현재 단계 점
+      g.append(el("line", { x1: xTrack, x2: cx(flow.length - 1), y1: ry, y2: ry, stroke: "var(--grid)", "stroke-width": 1 }));
+      if (d.hold) {
+        g.append(el("line", { x1: xTrack - 6, x2: cx(0), y1: ry, y2: ry, stroke: "var(--st-hold)", "stroke-width": 1.25, "stroke-dasharray": "3 3" }));
+        g.append(el("circle", { cx: cx(0), cy: ry, r: 5.5, fill: "var(--panel)", stroke: "var(--st-hold)", "stroke-width": 2 }));
+        g.append(el("text", { x: cx(0) + 12, y: ry + 4, class: "tag", style: "fill: var(--txt-3)" }, "보류"));
+      } else {
+        for (let k = 0; k <= d.idx; k++) {
+          const from = k === 0 ? xTrack - 6 : cx(k - 1), to = cx(k);
+          g.append(el("line", { x1: from, x2: to, y1: ry, y2: ry, stroke: `var(--st-${k + 1})`, "stroke-width": active ? 3 : 1.25, "stroke-linecap": k === 0 ? "round" : "butt" }));
+        }
+        for (let k = 0; k < d.idx; k++) g.append(el("circle", { cx: cx(k), cy: ry, r: 3.5, fill: `var(--st-${k + 1})`, stroke: "var(--panel)", "stroke-width": 1.5 }));
+        g.append(el("circle", { cx: cx(d.idx), cy: ry, r: active ? 6.5 : 4.5, fill: `var(--st-${d.idx + 1})`, stroke: "var(--panel)", "stroke-width": 2 }));
+        if (d.st === "launched") g.append(el("text", { x: cx(d.idx) + 13, y: ry + 4, class: "tag" }, "상품"));
+      }
+      const hit = el("rect", { class: "row-hit", x: x0 - 2, y: ry - RH / 2, width: W - x0 + 2, height: RH });
+      hit.addEventListener("mousemove", (e) => showTip(e, d, l));
+      hit.addEventListener("mouseleave", hideTip);
+      g.append(hit);
+      svg.append(g);
+    }
+  }
+
+  host.replaceChildren(svg);
+
+  document.getElementById("legend").innerHTML =
+    flow.map((s, i) => `<span><i style="background:var(--st-${i + 1})"></i>${s.name}</span>`).join("") +
+    `<span><i style="background:var(--panel);border:2px solid var(--st-hold)"></i>보류</span>` +
+    `<span><i class="ln" style="background:var(--st-3)"></i>굵은 선 = 심사 이후로 나아간 건</span>` +
+    `<span><i class="ln" style="background:var(--grid);height:1px"></i>옅은 선 = 아직 남은 단계</span>`;
+  const adv = deals.filter((d) => !d.hold && d.idx >= 1).length;
+  document.getElementById("foot").textContent = (mode === "demo"
+    ? "예시 진행 상태는 화면 모양을 보기 위해 종합 점수 순으로 단계를 가상 배정한 것입니다(실제 값 아님). "
+    : `실제 데이터 기준: ${deals.length}건 중 ${adv}건만 심사 이후 단계에 있습니다. `)
+    + "지나온 단계는 현재 단계에서 추정해 그립니다 — 단계가 바뀐 날짜는 아직 기록하지 않습니다.";
+}
+
+const tip = document.getElementById("tip");
+const esc = (s) => String(s ?? "-").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function showTip(e, d, lane) {
+  const rows = [["전략 방향", lane.name], ["현재 단계", stName(d.st)], ["담당자", d.owner], ["종합 점수", d.score == null ? "-" : d.score.toFixed(2)]];
+  tip.innerHTML = `<div class="tt-title">${esc(d.name)}</div>` + rows.map(([k, v]) => `<div class="tt-row"><span>${k}</span><b>${esc(v)}</b></div>`).join("");
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let left = e.clientX + 14, top = e.clientY + 14;
+  if (left + r.width > innerWidth - 8) left = e.clientX - r.width - 14;
+  if (top + r.height > innerHeight - 8) top = e.clientY - r.height - 14;
+  tip.style.left = Math.max(8, left) + "px"; tip.style.top = Math.max(8, top) + "px";
+}
+function hideTip() { tip.hidden = true; }
+
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("on", x === b));
+  render();
+}));
+document.querySelectorAll("[data-theme-btn]").forEach((b) => b.addEventListener("click", () => {
+  document.documentElement.dataset.theme = b.dataset.themeBtn;
+  document.querySelectorAll("[data-theme-btn]").forEach((x) => x.classList.toggle("on", x === b));
+}));
+if (new URLSearchParams(location.search).get("mode") === "demo") document.querySelector('[data-mode="demo"]').click();
+if (new URLSearchParams(location.search).get("theme") === "dark") document.querySelector('[data-theme-btn="dark"]').click();
+addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>

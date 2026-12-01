@@ -1,23 +1,28 @@
 /* Business Intelligence — 경영진용 종합 뷰.
-   한눈에: 단계별 건수 · 파이프라인 맵(대분류 × 단계에 개별 건을 점으로) · 우선순위 매트릭스 · 6대 지표 닷 플롯 · 분류 드릴다운 · 담당자별 단계.
+   한눈에: 단계별 건수 · 전략적 접근(고객 니즈 → 딜 → 단계 리본, components/NeedsFlow.jsx) · 파이프라인 맵(대분류 × 단계에 개별 건을 점으로) · 우선순위 매트릭스 · 6대 지표 닷 플롯(숨김 — SHOW_METRIC_DOTS) · 분류 드릴다운 · 담당자별 단계.
    깊이: 위쪽 필터(차트를 눌러도 걸린다)로 좁히고, 점·행을 누르면 오른쪽에 개별 건 패널이 열린다.
-   차트는 ECharts(components/EChart.jsx). 단계는 deals.stage(없으면 등록 상태) — lib.js stageOf. */
+   차트는 ECharts(components/EChart.jsx). 단계는 deals.stage(없으면 담당자 등급 A + 다른 담당자 투표 3건 이상이면 심사, 아니면 아이디어) — lib.js stageOf. */
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { ATTRACT_IDS, EASE_IDS, avg, catName, consensus, fmtDate, groupScore, scoreOf, stageOf } from "../lib.js";
 import { ChartCard } from "../components/charts.jsx";
-import { EChart, SCORE_MAX, SCORE_MIN, inkOn, scoreColor, stageColor, tipHtml, tooltipBase } from "../components/EChart.jsx";
+import NeedsFlow from "../components/NeedsFlow.jsx";
+import DrillMap from "../components/DrillMap.jsx";
+import { StageNoteList } from "../components/StageNotes.jsx";
+import { EChart, SCORE_MAX, SCORE_MIN, scoreColor, stageColor, tipHtml, tooltipBase } from "../components/EChart.jsx";
 import Select from "../components/Select.jsx";
 import { Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 
 const FILTER_KEYS = ["cat", "stage", "owner", "region"];
+/* 6대 지표 닷 플롯 — 지금은 화면에서 숨겨 둔다(삭제 아님, 2026-12-01 요청). 다시 보이려면 true 로 */
+const SHOW_METRIC_DOTS = false;
 const fx = (v, n = 1) => (v == null ? "-" : v.toFixed(n));
 const ownerOf = (d) => d.owner_name || "미지정";
 
 export default function BI() {
-  const { meta, deals } = useApp();
+  const { meta, deals, run, reloadDeals } = useApp();
   const [sp, setSp] = useSearchParams();
   const f = Object.fromEntries(FILTER_KEYS.map((k) => [k, sp.get(k) || ""]));
   const dealId = Number(sp.get("deal")) || null;
@@ -28,6 +33,10 @@ export default function BI() {
   };
   const toggle = (k, v) => set({ [k]: f[k] === v ? "" : v });
   const openDeal = (id) => set({ deal: String(id) }, false);
+  // 전략적 접근 타일에서 끌어다 놓아 바꾼 니즈 연결 저장(첫 번째가 주 접점)
+  const changeNeeds = async (d, needs) => {
+    if (await run(() => api.updateDeal(d.id, { needs }), `'${d.name}'의 니즈 연결을 바꿨습니다`)) await reloadDeals();
+  };
 
   const view = useMemo(() => {
     if (!meta?.stages || !deals) return null;
@@ -111,14 +120,16 @@ export default function BI() {
         </div>
       </div>
 
-      <PipelineMap view={view} meta={meta} f={f} onDeal={openDeal} onStage={(id) => toggle("stage", id)} onCat={(id) => toggle("cat", id)} />
+      <NeedsFlow list={list} stages={stages} needs={meta.needs} selected={dealId} initialPin={sp.get("need")} onDeal={openDeal} onChange={changeNeeds} />
+
+      <div className="mt-16"><PipelineMap view={view} meta={meta} f={f} onDeal={openDeal} onStage={(id) => toggle("stage", id)} onCat={(id) => toggle("cat", id)} /></div>
 
       <div className="grid g-2 mt-16">
         <PriorityMatrix list={list} stages={stages} onDeal={openDeal} />
         <Drilldown list={list} meta={meta} onDeal={openDeal} />
       </div>
 
-      <div className="mt-16"><MetricDots list={list} meta={meta} f={f} onDeal={openDeal} onCat={(id) => set({ cat: id })} /></div>
+      {SHOW_METRIC_DOTS && <div className="mt-16"><MetricDots list={list} meta={meta} f={f} onDeal={openDeal} onCat={(id) => set({ cat: id })} /></div>}
 
       <div className="grid g-main mt-16">
         <DealTable list={list} meta={meta} stages={stages} onDeal={openDeal} />
@@ -292,51 +303,21 @@ function PriorityMatrix({ list, stages, onDeal }) {
 
 /* ---------- 분류 드릴다운: 대분류 → 소분류 → 개별 건 ---------- */
 function Drilldown({ list, meta, onDeal }) {
-  const option = (t) => {
-    const node = (name, deals, extra) => {
-      const color = scoreColor(t, avg(deals.map((d) => d._score).filter((v) => v != null)));
-      return { name, value: deals.length, deals, itemStyle: { color }, label: { color: inkOn(color) }, ...extra };
-    };
-    const data = meta.categories.map((c) => {
-      const inCat = list.filter((d) => d.category === c.id);
-      if (!inCat.length) return null;
-      const subs = [...new Set(inCat.map((d) => d.subcategory || ""))];
-      return node(c.name, inCat, {
-        children: subs.map((sid) => {
-          const inSub = inCat.filter((d) => (d.subcategory || "") === sid);
-          return node(sid ? catName(meta, c.id, sid) : "소분류 없음", inSub, { children: inSub.map((d) => node(d.name, [d], { dealId: d.id })) });
-        }),
-      });
-    }).filter(Boolean);
-    return {
-      tooltip: {
-        ...tooltipBase(t),
-        formatter: (p) => {
-          const ds = p.data?.deals;
-          if (!ds) return "";
-          return tipHtml(p.name, [["건수", `${ds.length}건`], ["종합 점수 평균", fx(avg(ds.map((d) => d._score).filter((v) => v != null)), 2)], p.data.dealId ? ["담당자", ds[0]._owner] : null]);
-        },
-      },
-      series: [{
-        // 대분류가 하나뿐이면(대분류 필터) 소분류부터 보여 준다
-        type: "treemap", name: data.length === 1 ? data[0].name : "전체", data: data.length === 1 ? data[0].children : data, leafDepth: 1, roam: false, nodeClick: "zoomToNode",
-        left: 0, right: 0, top: 0, bottom: 34, squareRatio: 1.4,
-        itemStyle: { borderColor: t.panel, borderWidth: 0, gapWidth: 2 },
-        levels: [{ itemStyle: { gapWidth: 2 } }, { itemStyle: { gapWidth: 2 } }, { itemStyle: { gapWidth: 2 } }],
-        label: {
-          show: true, padding: [8, 10], lineHeight: 17, overflow: "truncate",
-          formatter: (p) => `{n|${p.name}}${p.data.dealId ? "" : `\n{c|${p.value}건}`}`,
-          rich: { n: { fontSize: 13, fontWeight: 700 }, c: { fontSize: 11.5 } },
-        },
-        emphasis: { itemStyle: { borderColor: t.txt, borderWidth: 1 }, label: { show: true } },
-        breadcrumb: {
-          show: true, left: 0, bottom: 0, height: 24, emptyItemWidth: 20,
-          itemStyle: { color: t.panel2, borderColor: t.line, borderWidth: 1, shadowBlur: 0, textStyle: { color: t.txt2, fontSize: 12, fontFamily: t.font } },
-          emphasis: { itemStyle: { color: t.panel2, textStyle: { color: t.accentInk } } },
-        },
-      }],
-    };
-  };
+  const score = (ds) => avg(ds.map((d) => d._score).filter((v) => v != null));
+  const node = (key, name, ds, extra) => ({ key, name, value: ds.length, score: score(ds), deals: ds, ...extra });
+  const cats = meta.categories.map((c) => {
+    const inCat = list.filter((d) => d.category === c.id);
+    if (!inCat.length) return null;
+    const subIds = [...new Set(inCat.map((d) => d.subcategory || ""))];
+    return node(c.id, c.name, inCat, {
+      children: subIds.map((sid) => {
+        const inSub = inCat.filter((d) => (d.subcategory || "") === sid);
+        return node(sid || "-", sid ? catName(meta, c.id, sid) : "소분류 없음", inSub, { children: inSub.map((d) => node(`d${d.id}`, d.name, [d], { dealId: d.id })) });
+      }),
+    });
+  }).filter(Boolean);
+  // 대분류가 하나뿐이면(대분류 필터) 소분류부터 보여 준다
+  const root = cats.length === 1 ? { name: cats[0].name, children: cats[0].children } : { name: "전체", children: cats };
   const subs = [...new Set(list.map((d) => `${d.category}|${d.subcategory || ""}`))];
   return (
     <ChartCard
@@ -346,9 +327,11 @@ function Drilldown({ list, meta, onDeal }) {
         rows: subs.map((k) => { const [c, s] = k.split("|"); const ds = list.filter((d) => d.category === c && (d.subcategory || "") === s); return [`${catName(meta, c)} · ${s ? catName(meta, c, s) : "-"}`, ds.length, fx(avg(ds.map((d) => d._score).filter((v) => v != null)), 2)]; }),
       }}
     >
-      <p className="bi-note" style={{ margin: "0 0 10px" }}>타일을 누르면 대분류 → 소분류 → 개별 건으로 들어가고, 아래 경로를 눌러 되돌아갑니다.</p>
-      {list.length ? <EChart height={372} option={option} deps={[list]} onClick={(p) => p.data?.dealId && onDeal(p.data.dealId)} label="대분류와 소분류별 사업 구성" />
-        : <Empty title="표시할 건이 없습니다">필터를 바꿔 보세요</Empty>}
+      <p className="bi-note" style={{ margin: "0 0 10px" }}>타일을 누르면 대분류 → 소분류 → 개별 건으로 들어가고, 아래 경로를 눌러 되돌아갑니다. 건수가 적은 타일도 이름이 보이도록 최소 크기를 줍니다.</p>
+      {list.length ? (
+        <DrillMap root={root} height={340} label="대분류와 소분류별 사업 구성" onLeaf={(n) => onDeal(n.dealId)}
+          tipRows={(n) => [["건수", `${n.value}건`], ["종합 점수 평균", fx(n.score, 2)], n.dealId ? ["담당자", n.deals[0]._owner] : null].filter(Boolean)} />
+      ) : <Empty title="표시할 건이 없습니다">필터를 바꿔 보세요</Empty>}
     </ChartCard>
   );
 }
@@ -519,6 +502,14 @@ function DealPanel({ deal, meta, stageName, onClose }) {
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   const auto = stageOf({ ...deal, stage: null });
+  // 단계별 주요 사항 — 딜 목록에는 실려 오지 않아 패널을 열 때 따로 받는다 (null 불러오는 중 · false 실패)
+  const [notes, setNotes] = useState(null);
+  useEffect(() => {
+    let on = true;
+    setNotes(null);
+    api.stageNotes(deal.id).then((r) => on && setNotes(r)).catch(() => on && setNotes(false));
+    return () => { on = false; };
+  }, [deal.id]);
   const setStage = async (id) => {
     if ((deal.stage || "") === id) return;
     if (await run(() => api.updateDeal(deal.id, { stage: id || null }), id ? `단계를 '${stageName(id)}'(으)로 바꿨습니다` : "단계 지정을 풀었습니다")) await reloadDeals();
@@ -551,7 +542,14 @@ function DealPanel({ deal, meta, stageName, onClose }) {
               <button type="button" key={s.id} className={`btn sm ${deal.stage === s.id ? "on" : ""}`} aria-pressed={deal.stage === s.id} onClick={() => setStage(s.id)}>{s.name}</button>
             ))}
           </div>
-          <p className="bi-note">'자동'은 등록 상태를 따릅니다(심사중 → 심사, 아카이브 → 아이디어). 선정 이후 단계는 여기서 지정합니다.</p>
+          <p className="bi-note">'자동'은 담당자 등급이 A 이고 다른 담당자 투표가 3건 이상이면 심사, 그 밖에는 아이디어입니다. 선정 이후 단계는 여기서 지정합니다.</p>
+        </div>
+
+        <div>
+          <h6>단계별 주요 사항 {notes ? <span className="muted">{notes.length}건</span> : null}</h6>
+          {notes ? <StageNoteList stages={stages} current={deal._stage} notes={notes} limit={3} />
+            : <p className="bi-note">{notes === false ? "기록을 불러오지 못했습니다." : "불러오는 중…"}</p>}
+          <Link to={`/deals/${deal.id}#stage-log`} className="sn-more">딜 상세에서 기록·관리 →</Link>
         </div>
 
         <div>

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { db } from "./db.js";
 import { USERS, DEALS } from "../db/seed-data.js";
+import { NEED_SEED } from "../db/needs-seed.js";
 import { METRICS } from "./taxonomy.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +21,7 @@ export async function applySchema() {
 }
 
 export async function resetDb() {
-  await db.exec(`drop table if exists schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
+  await db.exec(`drop table if exists stage_notes, schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
 }
 
 export async function seedIfEmpty({ force = false } = {}) {
@@ -58,8 +59,19 @@ export async function seedIfEmpty({ force = false } = {}) {
   return true;
 }
 
+/* 시트 이관 딜의 고객 니즈 초기 연결 — 한 번도 지정하지 않은(needs is null) 딜만 채운다. 사람이 바꾸거나 비운 값은 건드리지 않는다 */
+export async function backfillNeeds() {
+  const { rows } = await db.query("select count(*)::int as n from deals where needs is null and no is not null");
+  if (!rows[0].n) return 0;
+  for (const [no, needs] of Object.entries(NEED_SEED)) {
+    await db.query("update deals set needs = $1 where no = $2 and needs is null", [needs, Number(no)]);
+  }
+  return rows[0].n;
+}
+
 export async function bootstrap() {
   await applySchema();
   const seeded = await seedIfEmpty();
+  await backfillNeeds();
   return { driver: db.kind, schema: db.schema, seeded };
 }

@@ -25,7 +25,7 @@ export const api = {
   addUser: (name) => req("/users", { method: "POST", body: { name } }),
 
   deals: (status) => req(`/deals${status ? `?status=${status}` : ""}`),
-  ownerGrades: () => req("/deals/owner-grades"),
+  ownerGrades: (by) => req(`/deals/owner-grades${by ? `?by=${by}` : ""}`),
   deal: (id) => req(`/deals/${id}`),
   slideSuggest: (text) => req("/slides/suggest", { method: "POST", body: { text } }),
   createDeal: (d) => req("/deals", { method: "POST", body: d }),
@@ -40,6 +40,11 @@ export const api = {
   editAnswer: (aid, body) => req(`/answers/${aid}`, { method: "PUT", body: { body } }),
   deleteAnswer: (aid) => req(`/answers/${aid}`, { method: "DELETE" }),
   deleteQuestion: (qid) => req(`/questions/${qid}`, { method: "DELETE" }),
+
+  stageNotes: (id) => req(`/deals/${id}/stage-notes`),
+  addStageNote: (id, d) => req(`/deals/${id}/stage-notes`, { method: "POST", body: d }),
+  updateStageNote: (id, nid, d) => req(`/deals/${id}/stage-notes/${nid}`, { method: "PUT", body: d }),
+  deleteStageNote: (id, nid) => req(`/deals/${id}/stage-notes/${nid}`, { method: "DELETE" }),
 
   upload: (id, files) => {
     const form = new FormData();

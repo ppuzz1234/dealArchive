@@ -147,9 +147,10 @@ function SidePanel({ meta, all, cat, sub, onPick }) {
         () => onPick(cat.id, sub?.id === s.id ? "" : s.id), sub?.id === s.id ? "선택 해제" : "이 소분류만 보기"))
     : meta.categories.map((c) => tile(c.id, c.name, all.filter((d) => d.category === c.id), () => onPick(c.id, ""), "소분류로 이동"));
 
+  // 비교 기준인 평균은 항상 기본색(파랑), 선택한 분류는 강조색(주황·빨강 계열). 둘이 함께 나올 때 평균은 가늘고 흐리게(soft)
   const series = cat ? [
-    { name: sub ? sub.name : cat.name, values: metricAverages(meta, scope), color: "var(--s1)" },
-    { name: sub ? `${cat.name} 평균` : "전체 평균", values: metricAverages(meta, sub ? catDeals : all), color: "var(--s2)" },
+    { name: sub ? sub.name : cat.name, values: metricAverages(meta, scope), color: "var(--s2)" },
+    { name: sub ? `${cat.name} 평균` : "전체 평균", values: metricAverages(meta, sub ? catDeals : all), color: "var(--s1)", soft: true },
   ] : [{ name: "전체 평균", values: metricAverages(meta, all), color: "var(--s1)" }];
 
   return (
@@ -175,8 +176,8 @@ function SidePanel({ meta, all, cat, sub, onPick }) {
       <section className="card">
         <div className="card-head"><h3>6대 지표 평균</h3><span className="hint">{scope.length}건 기준</span></div>
         <div className="card-body">
-          <div className="legend">{series.map((s) => <span key={s.name}><i className="line" style={{ background: s.color }} />{s.name}</span>)}</div>
-          <div className="radar-fit"><Radar metrics={meta.metrics} series={series} size={224} /></div>
+          <div className="legend">{series.map((s) => <span key={s.name}><i className="line" style={{ background: s.color, opacity: s.soft ? 0.5 : 1, height: s.soft ? 1.5 : undefined }} />{s.name}</span>)}</div>
+          <div className="radar-fit"><Radar metrics={meta.metrics} series={series} size={224} spread /></div>
         </div>
       </section>
     </aside>

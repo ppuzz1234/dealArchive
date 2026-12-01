@@ -1,4 +1,4 @@
-/* 딜 상세 — 상품 정보 · 육각형 지표(분류 평균 비교) · 등급 투표 · Q&A · 첨부 · 유사 딜 */
+/* 딜 상세 — 상품 정보 · 육각형 지표(분류 평균 비교) · 등급 투표 · 추진 기록(단계별 의사결정·주요 사항) · Q&A · 첨부 · 유사 딜 */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
@@ -7,6 +7,7 @@ import { GRADE_IDS, catName, consensus, fmtAgo, fmtDate, fmtSize, gradeDist, met
 import { ChartCard, GradeSplitBar, Radar } from "../components/charts.jsx";
 import { Avatar, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 import { PlanView, SlidesButton } from "../components/Slides.jsx";
+import { StageLog } from "../components/StageNotes.jsx";
 
 export default function DealDetail() {
   const { id } = useParams();
@@ -54,9 +55,9 @@ export default function DealDetail() {
           </div>
           <h1>{deal.name}</h1>
           <div className="meta">
-            {deal.status === "review" ? <span className="chip accent">심사중</span> : <span className="chip">아카이브</span>}
-            {deal.no != null && <span className="chip">시트 No.{deal.no}</span>}
-            <span className="chip">담당 {deal.owner_name}</span>
+            {/* 담당자를 맨 앞에 크게 — 누구의 딜인지가 가장 먼저 읽히게 한다 */}
+            <span className="owner-tag"><Avatar name={deal.owner_name} /><span><small>담당자</small><b>{deal.owner_name || "미지정"}</b></span></span>
+            {deal.status === "review" && <span className="chip accent">심사중</span>}
             <span className="chip">심사일 {fmtDate(deal.review_date)}</span>
             {deal.region && <span className="chip">{deal.region}</span>}
             {deal.tags?.map((t) => <span key={t} className="chip">#{t}</span>)}
@@ -112,6 +113,7 @@ export default function DealDetail() {
             </section>
           )}
 
+          {meta.stages && <StageLog deal={deal} stages={meta.stages} onChange={refresh} />}
           <QA deal={deal} isOwner={isOwner} onChange={refresh} />
           <Files deal={deal} isOwner={isOwner} onChange={refresh} />
         </div>

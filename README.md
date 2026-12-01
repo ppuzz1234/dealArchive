@@ -32,7 +32,7 @@ React(Vite) 프론트엔드 + Node.js(Express) API 모노레포. DB는 로컬에
 - **유사 딜**: 같은 소분류/대분류 + 6대 지표 거리 + 지역 + 비히클 가중합 ([backend/src/lib/similarity.js](backend/src/lib/similarity.js))
 - **Business Intelligence** (`/bi`): 경영진용 종합 뷰. 단계별 건수 · 파이프라인 맵(대분류 × 단계, 점 하나 = 1건) · 우선순위 매트릭스 · 분류 드릴다운 · 6대 지표 닷 플롯 · 담당자별 단계 · 개별 건 목록.
   위쪽 필터나 차트를 눌러 범위를 좁히고, 점·행을 누르면 개별 건 패널이 열립니다. 차트는 [ECharts](https://echarts.apache.org)([frontend/src/components/EChart.jsx](frontend/src/components/EChart.jsx)).
-  - **단계**(아이디어 → 심사 → 선정 → 구조화 → 출시, 보류)는 `deals.stage` 에 저장합니다. 비어 있으면 등록 상태를 따르고(심사중 → 심사, 아카이브 → 아이디어),
+  - **단계**(아이디어 → 심사 → 선정 → 구조화 → 출시, 보류)는 `deals.stage` 에 저장합니다. 비어 있으면 화면이 자동으로 정합니다 — 담당자 등급이 A 이고 다른 담당자 투표가 3건 이상이면 심사, 그 밖에는 모두 아이디어(등록 상태와 무관).
     선정 이후와 보류는 BI 화면의 개별 건 패널에서 지정합니다. 정의는 [backend/src/taxonomy.js](backend/src/taxonomy.js) 의 `STAGES`.
 - **슬라이드 업로드**: 딜 등록 화면 왼쪽 '슬라이드 업로드'에 **딜 심사 노트(.pptx, 딜 1건 = 2장)** 를 넣으면 딜마다 임시저장 항목이 만들어집니다.
   기존 임시저장이 있으면 삭제 여부를 묻고, 동의하면 목록을 다시 만듭니다. 파일은 브라우저 안에서만 읽습니다([frontend/src/slides.js](frontend/src/slides.js)).

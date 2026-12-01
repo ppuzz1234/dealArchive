@@ -4,7 +4,7 @@ import { query, db } from "../db.js";
 import { wrap, HttpError, currentUserId, requireUser, clean } from "../lib/http.js";
 import { similarDeals } from "../lib/similarity.js";
 import { maskDeal } from "../lib/visibility.js";
-import { METRICS, GRADES, STATUSES, STAGES, isValidCategory, REGIONS, scoreToGrade } from "../taxonomy.js";
+import { METRICS, GRADES, STATUSES, STAGES, NEEDS, isValidCategory, REGIONS, scoreToGrade } from "../taxonomy.js";
 
 const r = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 10 } });
@@ -19,7 +19,7 @@ const PEER_VOTES_SQL = `(select count(*) from votes v where v.deal_id = d.id and
 const DEAL_SELECT = `
   select d.id, d.no, d.name, d.summary, d.structure, d.cases, d.risks, d.category, d.subcategory, d.region,
          d.vehicle, d.sourcing_model, d.target_return, d.horizon, d.liquidity_terms, d.min_ticket,
-         d.grade_reason, d.next_action, d.tags, d.metrics, d.metrics_estimated, d.status, d.stage, d.owner_id,
+         d.grade_reason, d.next_action, d.tags, d.metrics, d.metrics_estimated, d.status, d.stage, d.needs, d.owner_id,
          to_char(d.review_date, 'YYYY-MM-DD') as review_date, d.created_at, d.updated_at,
          u.name as owner_name,
          (select count(*) from votes v where v.deal_id = d.id)::int as vote_count,
@@ -87,6 +87,11 @@ function normalize(body, { partial }) {
     if (st && !STAGES.some((s) => s.id === st && s.manual)) throw new HttpError(400, "단계 값이 올바르지 않습니다");
     out.stage = st;
   }
+  // 고객 니즈(BI 전략적 접근) — 정의된 니즈 id 만, 중복 없이. 첫 번째가 주 접점. 빈 배열은 '사람이 비움'
+  if ("needs" in body) {
+    if (!Array.isArray(body.needs) || body.needs.some((n) => !NEEDS.some((x) => x.id === n))) throw new HttpError(400, "니즈 값이 올바르지 않습니다");
+    out.needs = [...new Set(body.needs)];
+  }
   if ("review_date" in body) out.review_date = clean(body.review_date);
   if (!partial && !out.name) throw new HttpError(400, "상품명은 필수입니다");
   if (partial && "name" in out && !out.name) throw new HttpError(400, "상품명은 비울 수 없습니다");
@@ -105,16 +110,18 @@ r.get("/", wrap(async (req, res) => {
   res.json(rows.map((d) => maskDeal(d, userId)));
 }));
 
-// ---------- 대분류별 담당자 등급 평균 (대시보드 딜 맵 색) ----------
-/* { [대분류 id]: 등급 } — 등급이 있는 딜이 없는 대분류는 빠진다.
+// ---------- 묶음별 담당자 등급 평균 (대시보드 딜 맵 색) ----------
+/* { [묶음 id]: 등급 } — 기본은 대분류별, ?by=need 는 주 접점 니즈(needs 의 첫 번째)별이고 니즈가 없는 딜은 'none'.
+   등급이 있는 딜이 없는 묶음은 빠진다.
    비공개 담당자 등급도 포함하는 유일한 예외(lib/visibility.js). 딜별 값·평균 점수·건수는 내려보내지 않는다. */
-r.get("/owner-grades", wrap(async (_req, res) => {
+r.get("/owner-grades", wrap(async (req, res) => {
+  const key = req.query.by === "need" ? "coalesce(d.needs[1], 'none')" : "d.category";
   const { rows } = await query(
-    `select d.category, avg(${GRADE_SCORE_SQL})::float as score
+    `select ${key} as k, avg(${GRADE_SCORE_SQL})::float as score
        from deals d join votes v on v.deal_id = d.id and v.user_id = d.owner_id
-      group by d.category`
+      group by 1`
   );
-  res.json(Object.fromEntries(rows.map((x) => [x.category, scoreToGrade(x.score)])));
+  res.json(Object.fromEntries(rows.map((x) => [x.k, scoreToGrade(x.score)])));
 }));
 
 // ---------- 상세 (투표·Q&A·첨부·유사 딜 포함) ----------
@@ -122,7 +129,7 @@ r.get("/:id", wrap(async (req, res) => {
   const id = Number(req.params.id);
   const userId = currentUserId(req);
   const deal = await loadDeal(id, userId);
-  const [votes, qs, ans, files, all] = await Promise.all([
+  const [votes, qs, ans, files, all, notes] = await Promise.all([
     query(`select v.id, v.user_id, u.name as user_name, v.grade, v.comment, v.updated_at
              from votes v join users u on u.id = v.user_id where v.deal_id = $1 order by v.updated_at desc`, [id]),
     query(`select q.id, q.user_id, u.name as user_name, q.body, q.created_at, q.edited_at
@@ -133,6 +140,7 @@ r.get("/:id", wrap(async (req, res) => {
     query(`select a.id, a.filename, a.mime, a.size, a.user_id, u.name as user_name, a.created_at
              from attachments a left join users u on u.id = a.user_id where a.deal_id = $1 order by a.created_at desc`, [id]),
     query(`select id, category, subcategory, region, vehicle, metrics from deals`),
+    stageNotes(id),
   ]);
   // 비공개 상태인 담당자 등급은 투표 목록에서도 제외
   const visibleVotes = deal.self_hidden ? votes.rows.filter((v) => v.user_id !== deal.owner_id) : votes.rows;
@@ -142,6 +150,7 @@ r.get("/:id", wrap(async (req, res) => {
     votes: visibleVotes,
     questions,
     attachments: files.rows,
+    stage_notes: notes,
     similar: similarDeals(deal, all.rows),
   });
 }));
@@ -232,6 +241,64 @@ r.post("/:id/questions", wrap(async (req, res) => {
   await loadDeal(id, userId);
   const { rows } = await query("insert into questions(deal_id, user_id, body) values ($1,$2,$3) returning id", [id, userId, body]);
   res.status(201).json({ id: rows[0].id });
+}));
+
+// ---------- 단계별 추진 기록 (의사결정·주요 사항) ----------
+/* 누구나 읽고, 쓰기는 딜 담당자만(담당자가 없는 딜은 담당자를 선택한 누구나). 단계는 STAGES 의 id 아무거나 — 아직 가지 않은 단계에 계획을 적어 둘 수도 있다 */
+const NOTE_KINDS = ["decision", "note"];
+async function stageNotes(dealId) {
+  const { rows } = await query(
+    `select n.id, n.stage, n.kind, n.body, to_char(n.noted_on, 'YYYY-MM-DD') as noted_on, n.user_id, u.name as user_name, n.created_at, n.updated_at
+       from stage_notes n left join users u on u.id = n.user_id
+      where n.deal_id = $1 order by n.noted_on, n.id`, [dealId]);
+  return rows;
+}
+function noteInput(body) {
+  const stage = clean(body?.stage), kind = clean(body?.kind) || "note", text = clean(body?.body), on = clean(body?.noted_on);
+  if (!STAGES.some((s) => s.id === stage)) throw new HttpError(400, "단계 값이 올바르지 않습니다");
+  if (!NOTE_KINDS.includes(kind)) throw new HttpError(400, "기록 종류가 올바르지 않습니다");
+  if (!text) throw new HttpError(400, "내용을 입력하세요");
+  if (text.length > 2000) throw new HttpError(400, "내용은 2,000자까지 적을 수 있습니다");
+  if (on && !/^\d{4}-\d{2}-\d{2}$/.test(on)) throw new HttpError(400, "날짜 형식이 올바르지 않습니다");
+  return { stage, kind, text, on };
+}
+async function requireNoteWriter(req) {
+  const userId = requireUser(req);
+  const deal = await loadDeal(Number(req.params.id), userId);
+  if (deal.owner_id != null && deal.owner_id !== userId) throw new HttpError(403, "추진 기록은 딜 담당자만 쓸 수 있습니다");
+  return { userId, deal };
+}
+
+r.get("/:id/stage-notes", wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  await loadDeal(id, currentUserId(req));
+  res.json(await stageNotes(id));
+}));
+
+r.post("/:id/stage-notes", wrap(async (req, res) => {
+  const { userId, deal } = await requireNoteWriter(req);
+  const n = noteInput(req.body);
+  const { rows } = await query(
+    "insert into stage_notes(deal_id, stage, kind, body, noted_on, user_id) values ($1,$2,$3,$4,coalesce($5::date, current_date),$6) returning id",
+    [deal.id, n.stage, n.kind, n.text, n.on, userId]);
+  res.status(201).json({ id: rows[0].id });
+}));
+
+r.put("/:id/stage-notes/:nid", wrap(async (req, res) => {
+  const { deal } = await requireNoteWriter(req);
+  const n = noteInput(req.body);
+  const { rows } = await query(
+    "update stage_notes set stage = $1, kind = $2, body = $3, noted_on = coalesce($4::date, noted_on), updated_at = now() where id = $5 and deal_id = $6 returning id",
+    [n.stage, n.kind, n.text, n.on, Number(req.params.nid), deal.id]);
+  if (!rows[0]) throw new HttpError(404, "기록을 찾을 수 없습니다");
+  res.json({ ok: true });
+}));
+
+r.delete("/:id/stage-notes/:nid", wrap(async (req, res) => {
+  const { deal } = await requireNoteWriter(req);
+  const { rows } = await query("delete from stage_notes where id = $1 and deal_id = $2 returning id", [Number(req.params.nid), deal.id]);
+  if (!rows[0]) throw new HttpError(404, "기록을 찾을 수 없습니다");
+  res.json({ ok: true });
 }));
 
 // ---------- 첨부파일 ----------

@@ -102,8 +102,11 @@ export const matchesSearch = (d, q) => {
 };
 
 /* ---------- 사업 단계 · 종합 점수 (Business Intelligence) ---------- */
-/* 단계 — 사람이 지정한 값(deals.stage)이 없으면 등록 상태를 따른다 (backend taxonomy.js STAGES 와 같은 규칙) */
-export const stageOf = (d) => d.stage || (d.status === "review" ? "review" : "ideation");
+/* 단계 — 사람이 지정한 값(deals.stage: 선정·구조화·출시·보류)이 있으면 그 값.
+   없으면 자동: 담당자 등급이 A 이고 다른 담당자 투표가 STAGE_REVIEW_MIN_PEERS 건 이상이면 심사, 그 밖에는 모두 아이디어.
+   등록 상태(심사중/아카이브)와는 무관하다. (설명 문구는 backend taxonomy.js STAGES) */
+export const STAGE_REVIEW_GRADE = "A", STAGE_REVIEW_MIN_PEERS = 3;
+export const stageOf = (d) => d.stage || (d.owner_grade === STAGE_REVIEW_GRADE && (d.peer_votes ?? 0) >= STAGE_REVIEW_MIN_PEERS ? "review" : "ideation");
 /* 종합 점수 — 6대 지표 평균(1~5). 지표가 하나도 없으면 null */
 export const scoreOf = (d, meta) => avg(meta.metrics.map((m) => d.metrics?.[m.id]).filter((v) => v != null));
 /* 우선순위 매트릭스의 두 축 — 6대 지표를 셋씩 묶은 평균 */

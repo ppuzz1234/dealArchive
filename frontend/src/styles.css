@@ -439,9 +439,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .ex-side .card-head h3 { font-size: 15px; min-width: 0; }
 .ex-side .card-head .btn { flex: none; }
 .ex-side .card-body { padding: 10px 18px 16px; }
-.ex-side .legend { margin-bottom: 10px; gap: 4px 10px; font-size: 11.5px; }
+.ex-side .legend { margin-bottom: 4px; gap: 4px 10px; font-size: 11.5px; }
 .ex-side .empty { padding: 28px 0; }
-.ex-side .radar-fit { margin: 4px 0 -16px; } /* 범례와 겹치지 않게 위는 띄우고, 아래 빈 여백만 당긴다 */
+.ex-side .radar-fit { margin: -10px 0 -12px; } /* 차트 위·아래의 빈 여백을 당긴다. 맨 위 항목 이름은 차트 위쪽 21px 아래에서 시작하므로 범례와 겹치지 않는다 */
 .tree { position: sticky; top: 76px; padding: 10px; max-height: calc(100vh - 96px); overflow: auto; }
 .tree button {
   width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
@@ -875,3 +875,124 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   .bi-stage::before { display: none; }
   .bi-count { margin-left: 0; width: 100%; }
 }
+
+/* ---------- BI '전략적 접근' 타일(리본 흐름) ---------- */
+/* 고객 니즈 색 — 범주형, 순서 고정. 다크는 어두운 면에 맞춘 같은 색상의 다른 단계 */
+:root { --need-1: #257de0; --need-2: #f47230; --need-3: #00b894; --need-4: #f2a600; --need-5: #ee7fac; --need-6: #008a17; --need-7: #6a4ce2; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --need-1: #338ced; --need-2: #e76624; --need-3: #00a888; --need-4: #d28e05; --need-5: #e24d8b; --need-6: #0aac23; --need-7: #9887ef; }
+}
+:root[data-theme="dark"], :root[data-theme="dark-origin"] { --need-1: #338ced; --need-2: #e76624; --need-3: #00a888; --need-4: #d28e05; --need-5: #e24d8b; --need-6: #0aac23; --need-7: #9887ef; }
+.nf-scroll { overflow-x: auto; }
+.nf { display: block; font-family: var(--font); }
+.nf text { fill: var(--txt); }
+.nf .nf-h { font-size: 13px; font-weight: 700; }
+.nf .nf-s { font-size: 11.5px; fill: var(--txt-3); }
+.nf .nf-col { font-size: 11px; font-weight: 700; fill: var(--txt-3); letter-spacing: 0.04em; }
+.nf .nf-need { font-size: 13px; font-weight: 700; }
+.nf .nf-deal { font-size: 11.5px; font-weight: 600; }
+.nf .nf-deal.dim { fill: var(--txt-3); }
+.nf-fade { transition: opacity 0.15s; }
+.nf-pick { cursor: pointer; outline: none; }
+.nf-pick:focus-visible { outline: none; } /* 초점은 테두리 대신 흐름 강조로 보여 준다 — NeedsFlow.jsx focusProps */
+.nf .nf-hit { fill: transparent; }
+.nf .nf-pin { fill: var(--accent-soft); }
+@media (prefers-reduced-motion: reduce) { .nf-fade { transition: none; } }
+/* 니즈 연결 바꾸기 — 딜 이름표를 니즈로 끌어다 놓는다 */
+.nf { user-select: none; -webkit-user-select: none; }
+.nf-grab { cursor: grab; }
+.nf.dragging, .nf.dragging .nf-grab, .nf.dragging .nf-pick { cursor: grabbing; }
+.nf .nf-drop { fill: transparent; stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.nf .nf-drop.over { fill: var(--accent-soft); stroke: var(--accent); stroke-dasharray: none; }
+.nf .nf-ghost { font-size: 12.5px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
+.nf-menu {
+  position: fixed; z-index: 95; width: 260px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--shadow-lg);
+}
+.nf-menu-head { padding: 8px 10px 9px; border-bottom: 1px solid var(--line); margin-bottom: 4px; display: grid; gap: 2px; font-size: 13px; }
+.nf-menu-head span { color: var(--txt-2); font-size: 12.5px; }
+.nf-menu button { appearance: none; border: 0; background: transparent; color: var(--txt); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+.nf-menu button:hover, .nf-menu button:focus-visible { background: var(--accent-soft); color: var(--accent-ink); outline: none; }
+.nf-menu button.cancel { color: var(--txt-3); font-weight: 500; }
+.nf-menu p { margin: 0; padding: 8px 10px; color: var(--txt-3); font-size: 13px; }
+
+/* ---------- 드릴다운 트리맵 (components/DrillMap.jsx) ---------- */
+.dm { position: relative; overflow: hidden; }
+.dm-tile {
+  position: absolute; appearance: none; border: 0; border-radius: 0; padding: 8px 10px; margin: 0; font: inherit; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; overflow: hidden;
+  transition: left 0.32s cubic-bezier(0.2, 0.7, 0.2, 1), top 0.32s cubic-bezier(0.2, 0.7, 0.2, 1), width 0.32s cubic-bezier(0.2, 0.7, 0.2, 1), height 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* 하위로 들어갈 때만 서서히 나타난다(경로로 되돌아갈 때는 바로) — 그동안 .dm-cover 가 밑을 받친다 */
+.dm-tile.fade { animation: dm-in 0.22s ease-out; }
+.dm-cover { position: absolute; inset: 0; animation: dm-out 0.2s ease-in 0.2s forwards; }
+@keyframes dm-out { to { opacity: 0; } }
+/* 이름은 자르지 않고 여러 줄로 다 적는다 — 어절 단위로 꺾되, 타일이 아주 좁으면 글자 단위로도 꺾는다 */
+/* 글자 크기는 타일 크기에 맞춰 DrillMap.jsx fitFont 가 정한다(안쪽의 80%까지) */
+.dm-tile b { font-size: 13px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; word-break: keep-all; overflow-wrap: anywhere; transition: opacity 0.12s; }
+.dm-tile > span { font-size: 11.5px; line-height: 1.35; opacity: 0.85; transition: opacity 0.12s; }
+.dm-tile.sm { padding: 5px 7px; }
+
+.dm-tile.xs { padding: 3px 4px; }
+
+.dm-tile:hover, .dm-tile:focus-visible { box-shadow: inset 0 0 0 1px var(--txt); outline: none; }
+/* 펼쳐지는 타일은 다른 타일 위로 올라온다 */
+.dm-tile.zoom { z-index: 5; box-shadow: none; cursor: default; }
+.dm-tile.zoom b, .dm-tile.zoom > span { opacity: 0; }
+@keyframes dm-in { from { opacity: 0; } }
+/* 아래 경로 — 오른쪽이 뾰족한 칸이 이어진다. 바깥(테두리 색)과 안쪽(면 색)을 같은 모양으로 잘라 1px 테두리를 낸다 */
+.dm-path { display: flex; margin-top: 10px; height: 24px; }
+.dm-path button {
+  --tip: 9px; position: relative; appearance: none; border: 0; margin: 0 0 0 -4px; padding: 0 calc(var(--tip) + 8px) 0 calc(var(--tip) + 10px); height: 24px;
+  font: inherit; font-size: 12px; color: var(--txt-2); cursor: pointer; background: var(--line-strong); white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%, var(--tip) 50%);
+}
+.dm-path button:first-child { margin-left: 0; padding-left: 12px; clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
+.dm-path button::before { content: ""; position: absolute; inset: 1px 1.5px 1px 1.5px; background: var(--panel-2); clip-path: inherit; }
+.dm-path button span { position: relative; }
+.dm-path button:not(.cur):hover span, .dm-path button:focus-visible span { color: var(--accent-ink); }
+.dm-path button:focus-visible { outline: none; }
+.dm-path button.cur { cursor: default; }
+.dm-path button.cur span { color: var(--txt); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .dm-tile, .dm-tile.fade { transition: none; animation: none; } }
+
+/* ---------- 단계별 추진 기록 (components/StageNotes.jsx) ---------- */
+.sn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.sn-stage { position: relative; padding: 0 0 14px 22px; }
+.sn-stage::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--line); }
+.sn-stage:last-child { padding-bottom: 0; }
+.sn-stage:last-child::before { display: none; }
+.sn-stage.done::before { background: var(--s1); }
+.sn-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.sn-head i { position: absolute; left: 0; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--line-strong); }
+.sn-stage.done .sn-head i { background: var(--s1); border-color: var(--s1); }
+.sn-stage.now .sn-head i { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.sn-head b { font-weight: 700; }
+.sn-head span { font-size: 11.5px; color: var(--txt-3); }
+.sn-stage.now .sn-head span { color: var(--accent-ink); font-weight: 600; }
+.sn-stage ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.sn-note { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 8px; align-items: start; font-size: 13px; line-height: 1.5; }
+.sn-date { color: var(--txt-3); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.sn-text { white-space: pre-line; overflow-wrap: anywhere; }
+.sn-note.decision .sn-text { font-weight: 600; }
+.sn-kind { margin-right: 6px; font-size: 11px; padding: 0 6px; height: 19px; vertical-align: 1px; }
+.sn-by { margin-left: 8px; color: var(--txt-3); font-size: 11.5px; white-space: nowrap; }
+.sn-empty { margin: 4px 0 0; color: var(--txt-3); font-size: 12.5px; }
+.sn-more { display: inline-block; margin-top: 10px; font-size: 12.5px; color: var(--accent-ink); font-weight: 600; }
+.sn-more:hover { text-decoration: underline; }
+.sn-actions { display: flex; gap: 2px; margin-top: -4px; }
+.sn-steps { margin-bottom: 10px; }
+.sn-hint { margin: 0 0 16px; color: var(--txt-3); font-size: 12.5px; }
+.sn-list.full .sn-stage { padding-bottom: 18px; }
+.sn-add { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.sn-add h4 { font-size: 13.5px; margin: 0 0 10px; }
+.sn-form { display: grid; gap: 8px; }
+.sn-form-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sn-form-row input[type="date"] { width: 150px; }
+.sn-form textarea { width: 100%; }
+
+/* 딜 상세 머리의 담당자 표시 — 다른 칩보다 크게, 맨 앞에 */
+.owner-tag { display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px 5px 6px; margin-right: 4px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-strong); box-shadow: var(--shadow); }
+.owner-tag > span:last-child { display: grid; line-height: 1.2; }
+.owner-tag small { font-size: 11px; color: var(--txt-3); font-weight: 600; }
+.owner-tag b { font-size: 15px; font-weight: 700; color: var(--txt); }

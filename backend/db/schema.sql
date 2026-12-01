@@ -119,3 +119,22 @@ create table if not exists market_items (
   user_id      integer references users(id),
   created_at   timestamptz not null default now()
 );
+
+-- 고객 니즈(BI '전략적 접근') — 딜이 닿는 니즈 id 목록, 첫 번째가 주 접점. 정의는 taxonomy.js NEEDS.
+-- null = 아직 한 번도 지정하지 않음(시트 이관 딜은 기동 시 db/needs-seed.js 로 한 번 채운다), '{}' = 사람이 비움
+alter table deals add column if not exists needs text[];
+
+-- 단계별 추진 기록 — 딜이 상품으로 출시될 때까지 단계마다 남기는 의사결정·주요 사항(딜 상세에서 담당자가 관리, BI 세부 패널에 표시)
+-- stage 는 taxonomy.js STAGES 의 id, kind 는 decision(의사결정) | note(주요 사항), noted_on 은 그 일이 있었던 날
+create table if not exists stage_notes (
+  id          serial primary key,
+  deal_id     integer not null references deals(id) on delete cascade,
+  stage       text not null,
+  kind        text not null default 'note' check (kind in ('decision','note')),
+  body        text not null,
+  noted_on    date not null default current_date,
+  user_id     integer references users(id),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists idx_stage_notes_deal on stage_notes(deal_id);

@@ -121,15 +121,29 @@ export const STATUSES = [
 ];
 
 /* 사업 단계 — Business Intelligence 화면의 파이프라인. deals.stage 에 저장한다.
-   stage 가 비어 있으면 등록 상태를 따른다: 심사중(review) → review, 아카이브(archived) → ideation.
+   stage 가 비어 있으면 화면이 자동으로 정한다(frontend lib.js stageOf): 담당자 등급이 A 이고 다른 담당자 투표가 3건 이상이면 review, 그 밖에는 ideation.
+   등록 상태(심사중/아카이브)와는 무관하다.
    selected 이후와 hold 는 BI 화면에서 사람이 지정한다(manual). id는 DB에 저장되므로 바꾸지 말 것. */
 export const STAGES = [
-  { id: "ideation", name: "아이디어", desc: "소싱·아이디에이션 단계의 후보 풀" },
-  { id: "review", name: "심사", desc: "신규 딜 심사·투표 진행 중" },
+  { id: "ideation", name: "아이디어", desc: "소싱·아이디에이션 단계의 후보 풀 (심사 기준 미달 포함)" },
+  { id: "review", name: "심사", desc: "담당자 등급 A · 다른 담당자 투표 3건 이상" },
   { id: "selected", name: "선정", desc: "추진 대상으로 선정", manual: true },
   { id: "structuring", name: "구조화", desc: "상품 구조화·실행 준비 진행 중", manual: true },
   { id: "launched", name: "출시", desc: "상품 출시 완료", manual: true },
   { id: "hold", name: "보류", desc: "추진 보류·중단", manual: true, off: true },
+];
+
+/* 고객 니즈 — BI '전략적 접근'의 출발 축. deals.needs(text[])에 id 목록으로 저장하고 첫 번째가 주 접점이다.
+   앞의 넷은 처음 정한 니즈, 뒤의 셋(draft)은 화면을 채우려고 덧붙인 초안 — 확정 전.
+   id는 DB에 저장되므로 바꾸지 말 것. 화면 색이 순서를 따르므로 새 니즈는 맨 뒤에 붙인다. */
+export const NEEDS = [
+  { id: "phil", name: "Philanthropy", desc: "사회에 남기고 싶은 것" },
+  { id: "inherit", name: "자녀 상속", desc: "다음 세대로의 이전" },
+  { id: "stable", name: "안정적 장기투자", desc: "오래 맡겨 두는 자산" },
+  { id: "rare", name: "희귀한 가치 추구", desc: "남들이 갖기 어려운 것" },
+  { id: "income", name: "꾸준한 현금흐름", desc: "정기적으로 들어오는 수입", draft: true },
+  { id: "hedge", name: "변동성 방어", desc: "시장이 흔들릴 때의 대비", draft: true },
+  { id: "growth", name: "새로운 기회 선점", desc: "신산업·디지털 자산", draft: true },
 ];
 
 export const gradeScore = (g) => GRADES.find((x) => x.id === g)?.score ?? null;

@@ -1,7 +1,7 @@
 /* SVG 차트 — 트리맵 · 육각형 레이더 · 등급 누적 바 · 가로 바 · 히트맵 · 분포 바
    마크 규격: 바 ≤24px·4px 둥근 끝(기준선 쪽 직각)·2px 표면 간격, 선 2px, 마커 r4 + 2px 표면 링, 그리드는 1px 실선.
    모든 차트에 hover 툴팁, 주요 차트는 ChartCard 의 '표로 보기' 제공. */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { GRADE_IDS, gradeClass, gradeVar } from "../lib.js";
 
 // ---------- 공통 훅 ----------
@@ -14,6 +14,22 @@ export function useSize() {
     ro.observe(ref.current);
     setW(Math.floor(ref.current.getBoundingClientRect().width));
     return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
+
+/* 요소의 폭 — useSize 와 달리, 요소가 화면에서 빠졌다가 다시 만들어져도(표로 보기 ↔ 차트로 보기, 0건 안내 ↔ 그림) 새 요소를 다시 잰다.
+   훅을 가진 컴포넌트는 그대로인데 재는 요소만 바뀌는 곳에서 쓴다. */
+export function useWidth() {
+  const [w, setW] = useState(0);
+  const ro = useRef(null);
+  const ref = useCallback((el) => {
+    ro.current?.disconnect();
+    ro.current = null;
+    if (!el) return;
+    ro.current = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)));
+    ro.current.observe(el);
+    setW(Math.floor(el.getBoundingClientRect().width));
   }, []);
   return [ref, w];
 }
@@ -125,7 +141,7 @@ function worst(row, side) {
   return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min));
 }
 
-function squarify(items, x, y, w, h) {
+export function squarify(items, x, y, w, h) {
   const wt = (i) => i.weight ?? i.value; // 면적 기준 — weight 를 주면 딜 수 대신 그 값으로 나눈다
   const total = items.reduce((s, i) => s + wt(i), 0);
   if (!total) return [];
@@ -315,7 +331,8 @@ function clip(text, maxW, fs) {
 
 // ---------- 육각형 레이더 ----------
 /* series: [{ name, values: {metricId: 1~5}, color }]  metrics: [{id, name}] */
-export function Radar({ metrics, series, size = 300, mini = false, max = 5 }) {
+/* spread: 항목 이름·점수를 꼭짓점에서 더 띄운다 — 위·아래 항목은 두 줄 전체를 차트 바깥쪽으로 밀어 점과 겹치지 않게 한다(작은 크기용) */
+export function Radar({ metrics, series, size = 300, mini = false, max = 5, spread = false }) {
   const tt = useTooltip();
   const pad = mini ? 6 : 58;
   const R = size / 2 - pad;
@@ -336,31 +353,39 @@ export function Radar({ metrics, series, size = 300, mini = false, max = 5 }) {
           const [x, y] = pt(i, max);
           return <line key={m.id} x1={cx} y1={cy} x2={x} y2={y} className="gridline" />;
         })}
-        {series.map((s, si) => {
+        {/* soft 시리즈(비교 기준인 평균) — 가는 선 · 50% 농도로 뒤에 깔고, 나머지를 그 위에 그린다 */}
+        {[...series].sort((a, b) => !!b.soft - !!a.soft).map((s, si) => {
           const pts = metrics.map((m, i) => pt(i, s.values?.[m.id] ?? 0));
           return (
             <g key={si}>
-              <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={s.color} fillOpacity={0.1}
-                stroke={s.color} strokeWidth={mini ? 1.5 : 2} strokeLinejoin="round" />
+              <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={s.color} fillOpacity={s.soft ? 0.05 : 0.1}
+                stroke={s.color} strokeOpacity={s.soft ? 0.5 : 1} strokeWidth={s.soft ? 1.25 : mini ? 1.5 : 2} strokeLinejoin="round" />
               {!mini && pts.map(([x, y], i) => (
                 <g key={i}
                   onMouseMove={(e) => tt.show(e, <TT title={metrics[i].name} rows={series.map((x) => [x.name, x.values?.[metrics[i].id] != null ? `${(+x.values[metrics[i].id]).toFixed(1).replace(/\.0$/, "")} / ${max}` : "-"])} />)}
                   onMouseLeave={tt.hide}>
                   <circle cx={x} cy={y} r={12} fill="transparent" />
-                  <circle cx={x} cy={y} r={4} fill={s.color} stroke="var(--panel)" strokeWidth={2} />
+                  <circle cx={x} cy={y} r={s.soft ? 3 : 4} fill={s.color} fillOpacity={s.soft ? 0.5 : 1} stroke="var(--panel)" strokeWidth={s.soft ? 1.5 : 2} />
                 </g>
               ))}
             </g>
           );
         })}
         {!mini && metrics.map((m, i) => {
-          const [x, y] = pt(i, max + 0.55);
+          let [x, y] = pt(i, max + 0.55);
+          let nameY = y - 2;
+          if (spread) {
+            const [vx, vy] = pt(i, max);
+            const c = Math.cos(ang(i)), s = Math.sin(ang(i));
+            x = vx + c * 10; y = vy + s * 10;   // 꼭짓점에서 10px 바깥
+            nameY = y - 2 + s * 14;             // 위쪽 항목은 위로, 아래쪽 항목은 아래로 두 줄을 함께 민다
+          }
           const anchor = Math.abs(x - cx) < 4 ? "middle" : x > cx ? "start" : "end";
           const v = series[0]?.values?.[m.id];
           return (
             <g key={m.id}>
-              <text x={x} y={y - 2} textAnchor={anchor} className="t-strong">{m.name}</text>
-              <text x={x} y={y + 13} textAnchor={anchor}>{v != null ? `${(+v).toFixed(1).replace(/\.0$/, "")}점` : "-"}</text>
+              <text x={x} y={nameY} textAnchor={anchor} className="t-strong">{m.name}</text>
+              <text x={x} y={nameY + 15} textAnchor={anchor}>{v != null ? `${(+v).toFixed(1).replace(/\.0$/, "")}점` : "-"}</text>
             </g>
           );
         })}

@@ -3,11 +3,11 @@
    option 은 (토큰, 차트 폭px) => ECharts option 함수. deps 가 바뀌거나 테마·폭이 바뀌면 다시 그린다. */
 import { useEffect, useRef, useState } from "react";
 import * as echarts from "echarts/core";
-import { BarChart, CustomChart, ScatterChart, TreemapChart } from "echarts/charts";
+import { BarChart, CustomChart, ScatterChart } from "echarts/charts";
 import { GridComponent, MarkAreaComponent, MarkLineComponent, TitleComponent, TooltipComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 
-echarts.use([BarChart, CustomChart, ScatterChart, TreemapChart, GridComponent, MarkAreaComponent, MarkLineComponent, TitleComponent, TooltipComponent, SVGRenderer]);
+echarts.use([BarChart, CustomChart, ScatterChart, GridComponent, MarkAreaComponent, MarkLineComponent, TitleComponent, TooltipComponent, SVGRenderer]);
 
 const REDUCED = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
