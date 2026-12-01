@@ -32,7 +32,7 @@ export default function DealDetail() {
     { name: compare.name, values: metricAverages(meta, compare.list), color: "var(--s2)" },
   ];
 
-  // 담당자 등급(A/B+/B/C)은 다른 담당자 reveal_min명 이상이 투표해야 공개된다. 6대 지표는 항상 공개.
+  // 담당자 등급(A/B+/B/C)은 심사중일 때 다른 담당자 reveal_min명 이상이 투표해야 공개된다(아카이브 딜은 항상 공개). 6대 지표는 항상 공개.
   const hidden = deal.self_hidden;
 
   const setStatus = async (status) => {
@@ -203,7 +203,7 @@ function VotePanel({ deal, onChange }) {
               </div>
             </div>
           )}
-          {!deal.self_hidden && deal.owner_id === userId && deal.owner_grade && deal.peer_votes < deal.reveal_min && (
+          {!deal.self_hidden && deal.status === "review" && deal.owner_id === userId && deal.owner_grade && deal.peer_votes < deal.reveal_min && (
             <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }}>
               내 등급은 다른 담당자에게 아직 '?'로 보입니다 — {deal.reveal_min - deal.peer_votes}명 더 투표하면 공개 (현재 {deal.peer_votes}/{deal.reveal_min})
             </p>

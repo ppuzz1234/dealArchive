@@ -14,4 +14,4 @@ PLUS 딜 아카이브(React/Vite 프론트 4699 + Express 백엔드 4700, 로컬
 - 답변은 한국어로 한다.
 - 테스트로 로컬 개발 DB(`backend/.data/pglite`)를 바꾸지 않는다. 별도 `PGLITE_DIR` 과 포트로 띄운 서버에서 확인한다.
 - 요청한 범위 밖의 화면은 바꾸지 않는다. 불가피하게 건드렸으면 보고에 적는다.
-- 담당자 등급 공개 규칙(다른 담당자 3명 이상 투표 전에는 본인에게만 공개)은 서버가 값을 가려서 내려보내는 방식이다 — [backend/src/lib/visibility.js](backend/src/lib/visibility.js). 화면에서 우회하지 않는다.
+- 담당자 등급 공개 규칙(심사중인 딜은 다른 담당자 3명 이상 투표 전에는 본인에게만 공개, 아카이브 딜은 모두에게 공개)은 서버가 값을 가려서 내려보내는 방식이다 — [backend/src/lib/visibility.js](backend/src/lib/visibility.js). 화면에서 우회하지 않는다.

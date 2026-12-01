@@ -113,7 +113,7 @@ r.delete("/attachments/:aid", wrap(async (req, res) => {
 // ---------- 최근 활동 (등록·투표·질문·답변) ----------
 r.get("/activity", wrap(async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 20, 100);
-  // 담당자 본인의 투표는 자가 평가 공개 조건(다른 담당자 N명 투표)을 채운 뒤에만 다른 사람의 활동 로그에 나온다
+  // 담당자 본인의 투표는 공개 조건(아카이브 편입 또는 다른 담당자 N명 투표)을 채운 뒤에만 다른 사람의 활동 로그에 나온다 — lib/visibility.js
   const { rows } = await query(
     `select * from (
        select 'deal' as kind, d.created_at as at, u.name as user_name, d.id as deal_id, d.name as deal_name, null as detail
@@ -121,7 +121,7 @@ r.get("/activity", wrap(async (req, res) => {
        union all
        select 'vote', v.updated_at, u.name, d.id, d.name, v.grade
          from votes v join users u on u.id = v.user_id join deals d on d.id = v.deal_id where v.user_id <> d.owner_id
-            or (d.no is null and (d.owner_id = $2::int
+            or (d.no is null and (d.owner_id = $2::int or d.status <> 'review'
                  or (select count(*) from votes p where p.deal_id = d.id and p.user_id <> d.owner_id) >= $3::int))
        union all
        select 'question', q.created_at, u.name, d.id, d.name, left(q.body, 80)

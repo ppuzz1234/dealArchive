@@ -174,8 +174,12 @@ r.post("/", wrap(async (req, res) => {
 r.put("/:id", wrap(async (req, res) => {
   const userId = requireUser(req);
   const id = Number(req.params.id);
-  await loadDeal(id, userId);
+  const before = await loadDeal(id, userId);
   const d = normalize(req.body || {}, { partial: true });
+  // 아카이브로 옮기면 담당자 등급이 모두에게 공개되므로(lib/visibility.js) 상태는 담당자만 바꾼다
+  if ("status" in d && d.status !== before.status && before.owner_id != null && before.owner_id !== userId) {
+    throw new HttpError(403, "딜 상태는 담당자만 바꿀 수 있습니다");
+  }
   const sets = [];
   const params = [];
   for (const [k, v] of Object.entries(d)) {
