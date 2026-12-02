@@ -5,6 +5,7 @@
 import { query } from "../db.js";
 
 export const ADMIN_NAME = "관리자";
+export const EXEC_NAME = "경영진"; // 기본 경영진 계정 — bootstrap 이 한 번 만든다(users.is_exec)
 
 export async function isAdmin(userId) {
   if (!userId) return false;

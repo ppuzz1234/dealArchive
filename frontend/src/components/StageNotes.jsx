@@ -109,7 +109,7 @@ export function StageLog({ deal, stages, onChange }) {
         <ol className="bi-steps sn-steps" aria-label="진행 단계">
           {flow.map((s, i) => <li key={s.id} className={at < 0 ? "" : i < at ? "done" : i === at ? "now" : ""}><i />{s.name}</li>)}
         </ol>
-        <p className="sn-hint">지금 단계는 <b>{stages.find((s) => s.id === current)?.name}</b>입니다. 단계는 Business Intelligence 화면의 딜 세부 패널에서 바꿉니다.</p>
+        <p className="sn-hint">지금 단계는 <b>{stages.find((s) => s.id === current)?.name}</b>입니다. 단계는 대시보드2 화면의 딜 세부 패널에서 바꿉니다.</p>
 
         <ol className="sn-list full">
           {groups.map((g) => (

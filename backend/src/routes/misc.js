@@ -4,17 +4,17 @@ import { query } from "../db.js";
 import { wrap, HttpError, requireUser, currentUserId, clean } from "../lib/http.js";
 import { REVEAL_MIN_PEER_VOTES } from "../lib/visibility.js";
 import { canManage, isAdmin } from "../lib/auth.js";
-import { CATEGORIES, METRICS, GRADES, REGIONS, STATUSES, STAGES, NEEDS } from "../taxonomy.js";
+import { CATEGORIES, METRICS, GRADES, REGIONS, STATUSES, STAGES, NEEDS, ISSUE_CATEGORIES } from "../taxonomy.js";
 
 const r = Router();
 
 // ai_fill: 슬라이드 업로드 때 AI로 분류·조건을 추천받을 수 있는지(ANTHROPIC_API_KEY 설정 여부, routes/slides.js)
-r.get("/meta", (_req, res) => res.json({ categories: CATEGORIES, metrics: METRICS, grades: GRADES, regions: REGIONS, statuses: STATUSES, stages: STAGES, needs: NEEDS, ai_fill: !!process.env.ANTHROPIC_API_KEY }));
+r.get("/meta", (_req, res) => res.json({ categories: CATEGORIES, metrics: METRICS, grades: GRADES, regions: REGIONS, statuses: STATUSES, stages: STAGES, needs: NEEDS, issue_categories: ISSUE_CATEGORIES, ai_fill: !!process.env.ANTHROPIC_API_KEY }));
 
 // ---------- 담당자 ----------
 r.get("/users", wrap(async (_req, res) => {
   const { rows } = await query(
-    `select u.id, u.name, u.team, u.is_admin, u.avatar,
+    `select u.id, u.name, u.team, u.is_admin, u.is_exec, u.avatar,
             (select count(*) from deals d where d.owner_id = u.id)::int as deal_count,
             (select count(*) from votes v where v.user_id = u.id)::int as vote_count
        from users u order by u.id`

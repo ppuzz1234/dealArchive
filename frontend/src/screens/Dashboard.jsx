@@ -1,24 +1,32 @@
 /* 대시보드 — 아카이브 전체를 한눈에: KPI · 분류 트리맵 · 분류별 등급 분포 · 지표 점 크기 표 · 지역/담당자 · 최근 활동 */
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { GRADE_IDS, consensus, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, sourcingNudge, toYmd, upcomingEvent } from "../lib.js";
+import { GRADE_IDS, consensus, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, scoreOf, sourcingNudge, stageOf, toYmd, upcomingEvent } from "../lib.js";
 import { ChartCard, DotLegend, DotMatrix, GradeLegend, GradeStackBars, HBars, TT, Treemap } from "../components/charts.jsx";
 import { Avatar, Grade, Loading, Empty } from "../components/ui.jsx";
+import NeedsFlow from "../components/NeedsFlow.jsx";
 import { NEED_NONE, needsOf } from "../needs.js";
+import DealPanel from "../components/DealPanel.jsx";
+import { useArrowNav } from "../useArrowNav.js";
 
 export default function Dashboard() {
   const { meta, deals, schedule, userId } = useApp();
   const nav = useNavigate();
   const [activity, setActivity] = useState([]);
-  useEffect(() => { api.activity(12).then(setActivity).catch(() => {}); }, [deals]);
+  useEffect(() => { api.activity(6).then(setActivity).catch(() => {}); }, [deals]);
 
   // 딜 맵 색 = 대분류별 담당자 등급 평균. 비공개 등급이 섞여 있어 서버가 계산한 결과만 받는다 (null 불러오는 중 · false 실패)
   const [ownerGrades, setOwnerGrades] = useState(null);
   useEffect(() => { api.ownerGrades().then(setOwnerGrades).catch(() => setOwnerGrades((x) => x || false)); }, [deals]);
-  // 딜 맵 관점 — product: 상품 분류(대분류) · need: 전략 관점(주 접점 고객 니즈, BI '전략적 접근'과 같은 묶음). 니즈별 등급도 서버 계산값
-  const [mapBy, setMapBy] = useState("product");
+  // 딜 맵 관점 — product: 상품 분류(대분류) · need: 전략 관점(주 접점 고객 니즈 타일) · value: 가치 관점(BI '전략적 접근'의 리본 흐름, 이때는 옆의 등급 분포 카드를 접는다). 니즈별 등급도 서버 계산값
+  // 가치 관점에서 딜을 누르면 BI 화면과 같은 세부 패널이 오른쪽에서 열린다 — 주소의 ?deal= 로 기억(뒤로 가기로 닫힘, 그 주소로 들어오면 가치 관점으로 시작)
+  const [sp, setSp] = useSearchParams();
+  const dealId = Number(sp.get("deal")) || null;
+  const setDeal = (id, replace) => { const n = new URLSearchParams(sp); if (id) n.set("deal", String(id)); else n.delete("deal"); setSp(n, { replace }); };
+  const flowOrder = useRef(null); // 리본에 놓인 딜 순서(위 → 아래) — 패널의 이전·다음 딜
+  const [mapBy, setMapBy] = useState(dealId ? "value" : "product");
   const [needGrades, setNeedGrades] = useState(null);
   useEffect(() => { if (mapBy === "need") api.ownerGrades("need").then(setNeedGrades).catch(() => setNeedGrades((x) => x || false)); }, [deals, mapBy]);
 
@@ -55,6 +63,15 @@ export default function Dashboard() {
     };
   }, [meta, deals, userId]);
 
+  const valueOn = mapBy === "value" && !!meta?.needs && !!meta?.stages;
+  const stepId = (dir) => {
+    const ids = flowOrder.current;
+    return valueOn && dealId && ids?.includes(dealId) ? ids[ids.indexOf(dealId) + dir] ?? null : null;
+  };
+  const stepDeal = (dir) => { const to = stepId(dir); return to != null ? () => setDeal(to, true) : null; };
+  const prevDeal = stepDeal(-1), nextDeal = stepDeal(1);
+  useArrowNav(prevDeal, nextDeal);
+
   if (!view) return <Loading />;
   const nudge = sourcingNudge(schedule, userId);
   const toCat = (id) => nav(`/deals?cat=${id}`);
@@ -66,6 +83,17 @@ export default function Dashboard() {
     ? view.byNeed.map((x) => ({ id: x.n.id, name: x.n.name, list: x.list, go: () => nav(x.n.id === NEED_NONE.id ? "/bi" : `/bi?need=${x.n.id}`), extra: x.n.id === NEED_NONE.id ? ["니즈", "미지정"] : ["함께 닿는 딜까지", `${deals.filter((d) => needsOf(d, meta.needs).includes(x.n.id)).length}건`] }))
     : view.byCat.map((x) => ({ id: x.c.id, name: x.c.name, list: x.list, go: () => toCat(x.c.id), extra: ["소분류", `${new Set(x.list.map((d) => d.subcategory)).size}개`] }));
   const mapGrade = (id) => (mapGrades ? mapGrades[id] || "미평가" : "-");
+  // 가치 관점 — BI 화면과 같은 값(단계 · 종합 점수 · 담당자)을 붙여 리본 흐름에 넘긴다. 니즈 연결 바꾸기(끌어다 놓기)는 BI 화면에서만
+  const valueView = valueOn;
+  const flowList = valueView ? deals.map((d) => ({ ...d, _stage: stageOf(d), _score: scoreOf(d, meta), _owner: d.owner_name || "미지정" })) : null;
+  const panelDeal = valueView && dealId ? flowList.find((d) => d.id === dealId) : null;
+  const stageName = (id) => meta.stages?.find((s) => s.id === id)?.name || id;
+  // 관점 버튼 — 지금 보고 있는 관점을 뺀 나머지를 보여 준다
+  const VIEWS = [["product", "상품관점", "상품 분류(대분류) 기준으로 보기"], ["need", "전략관점", "고객 니즈 기준으로 보기"], ...(meta.stages ? [["value", "가치관점", "고객 니즈 → 딜 → 단계 → 상품 흐름으로 보기"]] : [])];
+  const curView = valueView ? "value" : byNeedView ? "need" : "product";
+  const viewBtns = meta.needs && VIEWS.filter(([id]) => id !== curView).map(([id, label, title]) => (
+    <button key={id} type="button" className="btn ghost sm view-toggle" onClick={() => { setMapBy(id); if (dealId) setDeal(null, true); }} title={title}>{label}</button>
+  ));
 
   return (
     <>
@@ -97,17 +125,15 @@ export default function Dashboard() {
         <Kpi label="미답변 질문" value={view.openQ} meta={view.openQ ? "담당자 답변 대기" : "답변 대기 없음"} />
       </div>
 
-      <div className="grid g-main">
+      <div className={`dash-map ${valueView ? "wide" : ""}`}>
+        {valueView ? (
+          <NeedsFlow className="dash-map-main" title="가치 관점 딜 맵" right={viewBtns} list={flowList} stages={meta.stages} needs={meta.needs} selected={dealId} onOrder={(ids) => { flowOrder.current = ids; }} onDeal={(id) => setDeal(id, false)} />
+        ) : (
         <ChartCard
+          className="dash-map-main"
           title={byNeedView ? "니즈별 딜 맵" : "분류별 딜 맵"}
-          hint={byNeedView ? "면적 = 딜 수(주 접점 니즈 기준) · 색 = 담당자 등급 평균. 타일을 누르면 전략적 접근으로 이동" : "면적 = 딜 수 · 색 = 담당자 등급 평균. 타일을 누르면 해당 분류로 이동"}
           legend={<GradeLegend />}
-          right={meta.needs && (
-            <button type="button" className="btn ghost sm view-toggle" onClick={() => setMapBy(byNeedView ? "product" : "need")}
-              title={byNeedView ? "상품 분류(대분류) 기준으로 보기" : "고객 니즈 기준으로 보기"}>
-              {byNeedView ? "상품관점" : "전략관점"}
-            </button>
-          )}
+          right={viewBtns}
           table={{ columns: [byNeedView ? "고객 니즈" : "대분류", "딜 수", "담당자 등급 평균"], rows: mapGroups.map((x) => [x.name, x.list.length, mapGrade(x.id)]) }}
         >
           {mapGrades ? (
@@ -131,7 +157,10 @@ export default function Dashboard() {
             </div>
           )}
         </ChartCard>
+        )}
 
+        {/* 가치 관점에서는 옆으로 접혀 사라진다(폭 0 · 숨김) — 상품·전략 관점으로 돌아오면 다시 펼쳐진다 */}
+        <div className="dash-map-side" aria-hidden={valueView || undefined}>
         <ChartCard
           title="분류별 등급 분포" hint="딜별 합의 등급 기준"
           legend={<GradeLegend />}
@@ -139,6 +168,7 @@ export default function Dashboard() {
         >
           <GradeStackBars rows={view.byCat.map((x) => ({ key: x.c.id, label: x.c.name, counts: x.counts }))} onSelect={(r) => toCat(r.key)} />
         </ChartCard>
+        </div>
       </div>
 
       <div className="grid g-main mt-16">
@@ -199,6 +229,9 @@ export default function Dashboard() {
           </div>
         </section>
       </div>
+
+      {panelDeal && <DealPanel deal={panelDeal} meta={meta} stageName={stageName} onClose={() => setDeal(null, true)} onPrev={prevDeal} onNext={nextDeal}
+        nearIds={[stepId(1), stepId(2), stepId(-1), stepId(-2)]} />}
     </>
   );
 }

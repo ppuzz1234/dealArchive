@@ -6,7 +6,7 @@ import { catName, consensus, gradeClass, fmtDate } from "../lib.js";
 import { Radar } from "./charts.jsx";
 import {
   CalendarCheck, CaretDown, ChartScatter, GearSix, X, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
-  LinkSimple, List, MagnifyingGlass, Moon, Newspaper, Paperclip, PencilSimple, Sun, Trash, Vault,
+  LinkSimple, List, MagnifyingGlass, Moon, Newspaper, Paperclip, PencilSimple, Sun, Trash, Vault, ArrowsIn, ArrowsOut, PresentationChart,
 } from "@phosphor-icons/react";
 
 /* 아이콘 — Phosphor. 화면 코드는 이름으로만 쓰고, 어떤 그림인지는 여기서만 정한다.
@@ -15,6 +15,7 @@ const ICONS = {
   dash: ChartPieSlice, bi: ChartScatter, close: X, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck,
   search: MagnifyingGlass, menu: List, chevron: CaretRight, back: CaretLeft, down: CaretDown, check: Check, edit: PencilSimple, trash: Trash,
   file: FileText, sun: Sun, moon: Moon, link: LinkSimple, msg: ChatCircleText, clip: Paperclip, gear: GearSix,
+  exec: PresentationChart, expand: ArrowsOut, shrink: ArrowsIn,
 };
 
 /* width: 한 변 크기(px). weight: regular | fill | bold … (선택된 메뉴는 fill) */

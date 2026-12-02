@@ -6,7 +6,7 @@ import { db } from "./db.js";
 import { USERS, DEALS } from "../db/seed-data.js";
 import { NEED_SEED } from "../db/needs-seed.js";
 import { METRICS } from "./taxonomy.js";
-import { ADMIN_NAME } from "./lib/auth.js";
+import { ADMIN_NAME, EXEC_NAME } from "./lib/auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA = fs.readFileSync(path.resolve(__dirname, "../db/schema.sql"), "utf8");
@@ -22,7 +22,7 @@ export async function applySchema() {
 }
 
 export async function resetDb() {
-  await db.exec(`drop table if exists drafts, stage_notes, schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
+  await db.exec(`drop table if exists exec_issue_feedback, exec_issues, exec_feedback, drafts, stage_notes, schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
 }
 
 export async function seedIfEmpty({ force = false } = {}) {
@@ -94,9 +94,16 @@ export async function ensureAdmin() {
   await db.query("insert into users(name, is_admin) values ($1, true) on conflict (name) do update set is_admin = true", [ADMIN_NAME]);
 }
 
+/* 경영진 계정 — 이름 '경영진'인 사용자가 없으면 경영진 권한으로 하나 만든다.
+   이미 있으면 건드리지 않는다(관리자가 담당자 화면에서 해제한 것을 기동할 때 되돌리지 않도록) */
+export async function ensureExec() {
+  await db.query("insert into users(name, is_exec) values ($1, true) on conflict (name) do nothing", [EXEC_NAME]);
+}
+
 export async function bootstrap() {
   await applySchema();
   await ensureAdmin();
+  await ensureExec();
   const seeded = await seedIfEmpty();
   await backfillNeeds();
   return { driver: db.kind, schema: db.schema, seeded };

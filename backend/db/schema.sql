@@ -156,3 +156,31 @@ create table if not exists drafts (
   saved_at  timestamptz not null default now(),
   primary key (user_id, id)
 );
+
+-- 경영진 이슈 — 딜마다 생기는 보고 건: 그 딜의 담당자가 경영진에게 올리는 이슈와 그에 대한 경영진의 피드백 — src/routes/exec.js
+-- category 는 taxonomy.js ISSUE_CATEGORIES 의 id(내부업무 · 대관 · 예산 · 계열사 · 인사조직 · 규제). ask 는 경영진에게 요청하는 것, due_on 은 기한/예정일,
+-- deal_id 는 그 이슈가 달린 딜(쓸 때는 필수 — 라우트에서 본다. 딜이 지워지면 null 로 남는다), status 는 open(진행 중) | done(완료)
+alter table users add column if not exists is_exec boolean not null default false;  -- 경영진 — 피드백을 남길 수 있는 사람(관리자가 지정)
+create table if not exists exec_issues (
+  id          serial primary key,
+  category    text not null,
+  title       text not null,
+  body        text not null,
+  ask         text,
+  due_on      date,
+  deal_id     integer references deals(id) on delete set null,
+  status      text not null default 'open' check (status in ('open','done')),
+  user_id     integer not null references users(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+-- kind: check("챙기겠습니다" — 한 사람이 한 이슈에 하나, 라우트에서 지우고 다시 넣는다, body 없음) | comment(여러 건). 경영진(users.is_exec)만 쓴다
+create table if not exists exec_issue_feedback (
+  id          serial primary key,
+  issue_id    integer not null references exec_issues(id) on delete cascade,
+  kind        text not null check (kind in ('check','comment')),
+  body        text,
+  user_id     integer not null references users(id) on delete cascade,
+  created_at  timestamptz not null default now()
+);
+create index if not exists idx_exec_issue_feedback_issue on exec_issue_feedback(issue_id);

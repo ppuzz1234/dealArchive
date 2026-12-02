@@ -149,6 +149,16 @@ export const NEEDS = [
   { id: "growth", name: "새로운 기회 선점", desc: "신산업·디지털 자산", draft: true },
 ];
 
+/* 경영진 이슈의 주제 — 담당자가 경영진에게 올리는 이슈를 이 묶음으로 나눈다(routes/exec.js). id는 DB에 저장되므로 바꾸지 말 것 */
+export const ISSUE_CATEGORIES = [
+  { id: "internal", name: "내부업무" },
+  { id: "gov", name: "대관" },
+  { id: "budget", name: "예산" },
+  { id: "affiliate", name: "계열사" },
+  { id: "hr", name: "인사조직" },
+  { id: "regulation", name: "규제" },
+];
+
 export const gradeScore = (g) => GRADES.find((x) => x.id === g)?.score ?? null;
 
 /* 평균 점수 → 가장 가까운 등급 */

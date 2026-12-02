@@ -61,6 +61,16 @@ export const api = {
   fileUrl: (aid) => `${BASE}/attachments/${aid}`,
   deleteFile: (aid) => req(`/attachments/${aid}`, { method: "DELETE" }),
 
+  // 경영진 이슈 — 담당자가 올리는 이슈와 경영진의 피드백(체크 · 코멘트는 경영진만)
+  issues: () => req("/exec/issues"),
+  addIssue: (d) => req("/exec/issues", { method: "POST", body: d }),
+  updateIssue: (id, d) => req(`/exec/issues/${id}`, { method: "PUT", body: d }),
+  deleteIssue: (id) => req(`/exec/issues/${id}`, { method: "DELETE" }),
+  issueCheck: (id, on) => req(`/exec/issues/${id}/check`, { method: "PUT", body: { on } }),
+  issueComment: (id, body) => req(`/exec/issues/${id}/comments`, { method: "POST", body: { body } }),
+  deleteIssueFeedback: (fid) => req(`/exec/feedback/${fid}`, { method: "DELETE" }),
+  setExec: (userId, is_exec) => req(`/exec/users/${userId}`, { method: "PUT", body: { is_exec } }),
+
   schedule: () => req("/schedule"),
   addSchedule: (d) => req("/schedule", { method: "POST", body: d }),
   updateSchedule: (id, d) => req(`/schedule/${id}`, { method: "PUT", body: d }),

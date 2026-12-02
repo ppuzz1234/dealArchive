@@ -34,6 +34,22 @@ export function useWidth() {
   return [ref, w];
 }
 
+/* 남는 높이를 다 쓰는 상자 — 세로로 쌓인(flex column) 부모 안에서 남은 높이를 재서 children(높이)에 넘긴다.
+   화면 한 판이 고정된 곳(Executive BI)에서 차트 높이를 화면에 맞출 때 쓴다 */
+export function FillBox({ children }) {
+  const [h, setH] = useState(0);
+  const ro = useRef(null);
+  const ref = useCallback((el) => {
+    ro.current?.disconnect();
+    ro.current = null;
+    if (!el) return;
+    ro.current = new ResizeObserver(([e]) => setH(Math.floor(e.contentRect.height)));
+    ro.current.observe(el);
+    setH(Math.floor(el.getBoundingClientRect().height));
+  }, []);
+  return <div ref={ref} className="fill-box">{h > 0 && children(h)}</div>;
+}
+
 /* 터치에서는 툴팁을 띄우지 않는다 — 터치는 누른 자리에 '마우스 이동'만 생기고 '벗어남'이 오지 않아, 한 번 뜬 툴팁이 꺼지지 않는다.
    마지막 입력이 터치였는지 기억해 두고(마우스·펜을 쓰면 다시 풀림) 그동안의 show 는 무시한다. */
 let touching = false;

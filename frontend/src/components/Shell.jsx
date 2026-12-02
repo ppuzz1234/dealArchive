@@ -43,7 +43,8 @@ export default function Shell() {
         </div>
         <nav className="nav" aria-label="주 메뉴">
           <NavItem to="/" end icon="dash" label="대시보드" />
-          <NavItem to="/bi" icon="bi" label="Business Intelligence" />
+          <NavItem to="/bi" icon="bi" label="대시보드2" />
+          <NavItem to="/exec" icon="exec" label="Executive BI" />
           <NavItem to="/deals" icon="archive" label="딜 아카이브"><span className="count">{deals?.length ?? "–"}</span></NavItem>
           <div className="nav-label"><span>신규 딜 심사</span></div>
           <NavItem to="/review" icon="vote" label="심사 보드" className={pending > 0 ? "alert" : ""}
@@ -54,6 +55,8 @@ export default function Shell() {
             title={nudge ? `딜소싱 마감 ${fmtMD(nudge.date)}: 이번 회차에 아직 딜을 등록하지 않았습니다` : undefined}>
             {nudge && <span className="dday urgent">{fmtDday(nudge.dday)}</span>}
           </NavItem>
+          <div className="nav-label"><span>경영진 보고</span></div>
+          <NavItem to="/issues" icon="msg" label="이슈 보고" />
           <div className="nav-label"><span>인사이트</span></div>
           <NavItem to="/feed" icon="globe" label="글로벌 딜 피드" />
           <NavItem to="/people" icon="users" label="담당자" />
@@ -139,7 +142,7 @@ function Topbar({ onMenu }) {
   );
 }
 
-function UserPicker() {
+export function UserPicker() {
   const { users, me, setUserId, reloadUsers, toast } = useApp();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");

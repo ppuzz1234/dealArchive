@@ -8,6 +8,7 @@ import { ChartCard, GradeSplitBar, Radar } from "../components/charts.jsx";
 import { Avatar, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 import { PlanView, SlidesButton } from "../components/Slides.jsx";
 import { StageLog } from "../components/StageNotes.jsx";
+import { DealIssues } from "../components/Issues.jsx";
 import { useArrowNav } from "../useArrowNav.js";
 import { drop, load, peek, warm } from "../dealCache.js";
 
@@ -165,6 +166,7 @@ export default function DealDetail() {
           )}
 
           {meta.stages && <StageLog deal={deal} stages={meta.stages} onChange={refresh} />}
+          {meta.issue_categories && <DealIssues deal={deal} />}
           <QA deal={deal} isOwner={isOwner} onChange={refresh} />
           <Files deal={deal} isOwner={isOwner} onChange={refresh} />
         </div>

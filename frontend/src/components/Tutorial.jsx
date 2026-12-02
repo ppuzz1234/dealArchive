@@ -40,7 +40,7 @@ const STEPS = [
   },
   {
     path: "/deals",
-    targets: [".nav a:nth-of-type(-n+3)"],   // 대시보드 · Business Intelligence · 딜 아카이브
+    targets: [".nav a:nth-of-type(-n+4)"],   // 대시보드 · 대시보드2 · Executive BI · 딜 아카이브
     title: "딜 · 상품 현황 보기",
     body: "다양한 방식으로 딜&상품 정보와 현황을 파악할 수 있습니다.",
   },
@@ -79,6 +79,7 @@ export default function Tutorial() {
       if (s == null) {
         if (!isT || e.repeat || typing(e.target)) return;
         if (document.querySelector(".modal-back")) return;          // 창이 떠 있을 때는 열지 않는다
+        if (path === "/exec") return;                                // Executive BI 는 화면을 꽉 채운 발표용 — 튜토리얼로 화면을 옮기지 않는다
         if (/^\/deals\/[^/]+\/edit$/.test(path)) return;             // 편집 중인 내용을 두고 화면을 옮기지 않는다
         e.preventDefault();
         setStep(0);

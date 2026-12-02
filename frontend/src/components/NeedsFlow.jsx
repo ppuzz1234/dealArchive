@@ -11,6 +11,8 @@ import { NEED_NONE, dropOptions, needsOf, withNeedColors } from "../needs.js";
 const T = 16, PITCH = 20, GROUP_GAP = 12, TOP = 56;          // 띠 굵기 · 딜 줄 간격 · 니즈 묶음 사이 · 머리줄 높이
 const NEED_X = 132, NEED_BW = 12, DEAL_X = 280, DEAL_W = 196, ST_BW = 12, PAD_R = 150;
 const MIN_W = 980, NEED_MIN_H = 34;
+const SIDE = 26;                                    // (접기를 쓸 때) 니즈 이름 왼쪽에 두는 + / − 버튼 자리
+const GROUP_MIN = NEED_MIN_H + 10 - GROUP_GAP;      // (접기 · 구분 표시를 쓸 때) 묶음의 최소 높이 — 왼쪽 니즈 칸과 줄이 어긋나지 않게
 
 const ribbon = (x1, a1, b1, x2, a2, b2) => { const m = (x1 + x2) / 2; return `M${x1},${a1} C${m},${a1} ${m},${a2} ${x2},${a2} L${x2},${b2} C${m},${b2} ${m},${b1} ${x1},${b1} Z`; };
 /* 폭에 맞춰 이름 줄임 — 한글은 글자 크기만큼, 영문·숫자는 약 0.58배 */
@@ -24,22 +26,39 @@ function fit(text, maxPx, size = 11.5) {
   return out;
 }
 
-function layout(list, stages, needs, W) {
+/* folded: 접은 니즈 id 집합 — 그 니즈가 주 접점인 딜은 줄째로 사라지고(띠 · 단계 칸도 그리지 않는다) 니즈 이름과 건수만 남는다.
+   건수(니즈의 닿는 딜 · 단계 머리줄)는 접어도 바뀌지 않게 전체 딜로 센다. tidy: 묶음 최소 높이를 지킨다 */
+function layout(list, stages, needs, W, folded = null, tidy = false) {
   const flow = stages.filter((s) => !s.off);
   const last = flow.length - 1;
   const used = [...needs, NEED_NONE];
   const nIdx = (id) => used.findIndex((n) => n.id === id);
   const needOf = (id) => used.find((n) => n.id === id) || NEED_NONE;
 
-  const deals = list.map((d) => {
+  const every = list.map((d) => {
     const real = needsOf(d, needs), hold = !flow.some((s) => s.id === d._stage);
     const touch = real.length ? real : [NEED_NONE.id];
     return { d, id: d.id, real, needs: touch, main: touch[0], hold, idx: hold ? 0 : flow.findIndex((s) => s.id === d._stage), color: hold ? "var(--st-hold)" : needOf(touch[0]).color };
   }).sort((a, b) => nIdx(a.main) - nIdx(b.main) || (a.hold - b.hold) || b.idx - a.idx || (b.d._score ?? 0) - (a.d._score ?? 0));
 
-  let y = TOP, prev = null;
-  for (const x of deals) { if (prev && prev !== x.main) y += GROUP_GAP; x.y = y; y += PITCH; prev = x.main; }
-  const totalH = Math.max(T, y - PITCH + T - TOP);
+  const count = {};
+  for (const x of every) count[x.main] = (count[x.main] || 0) + 1;
+  const deals = every.filter((x) => !folded?.has(x.main)); // 화면에 놓는 딜
+  // 묶음(주 접점 니즈)마다 위에서 아래로 놓는다. tidy 면 니즈 한 칸 = 한 줄 묶음으로 맞춘다 — 딜이 없거나 접은 니즈도 제 높이(GROUP_MIN)를 차지해
+  // 왼쪽 니즈 칸과 딜 줄의 경계가 같은 높이에 놓인다
+  const groups = [];
+  let y = TOP;
+  for (const n of used) {
+    const mine = deals.filter((x) => x.main === n.id);
+    if (!mine.length && !(tidy && (n.id !== NEED_NONE.id || count[n.id]))) continue;
+    if (groups.length) y += GROUP_GAP;
+    const q = { id: n.id, y0: y, end: y, fold: !!folded?.has(n.id) };
+    for (const x of mine) { x.y = y; y += PITCH; q.end = x.y + T; }
+    if (tidy) y = Math.max(y, q.y0 + GROUP_MIN);
+    q.y1 = tidy ? Math.max(q.end, q.y0 + GROUP_MIN) : q.end;
+    groups.push(q);
+  }
+  const totalH = Math.max(T, Math.max(TOP + T, ...groups.map((q) => q.end)) - TOP);
 
   // 니즈 → 딜 띠
   const links = [];
@@ -48,13 +67,14 @@ function layout(list, stages, needs, W) {
   // 닿는 딜이 없는 니즈도 남긴다(끌어다 놓을 자리). '니즈 미지정'은 해당 딜이 있을 때만
   const nodes = used.map((n) => {
     const mine = links.filter((l) => l.nid === n.id).sort((a, b) => a.x.y - b.x.y);
-    if (!mine.length && n.id === NEED_NONE.id) return null;
-    const first = deals.find((x) => x.main === n.id);
-    const top = Math.max(ny, first ? first.y - 4 : ny);
+    const touch = every.filter((x) => x.needs.includes(n.id));
+    if (!touch.length && n.id === NEED_NONE.id) return null;
+    const first = deals.find((x) => x.main === n.id), row = tidy ? groups.find((q) => q.id === n.id) : null;
+    const top = Math.max(ny, first ? first.y - 4 : row ? row.y0 - 4 : ny);
     let cy = top;
     for (const l of mine) { l.sy = cy; cy += l.w; }
     ny = Math.max(cy, top + NEED_MIN_H) + 10;
-    return { ...n, y: top, h: cy - top, touch: mine.map((l) => l.x) };
+    return { ...n, y: top, h: cy - top, touch, own: count[n.id] || 0, fold: !!folded?.has(n.id) };
   }).filter(Boolean);
   for (const x of deals) { let cy = x.y; for (const l of links.filter((k) => k.x === x).sort((a, b) => nIdx(a.nid) - nIdx(b.nid))) { l.ty = cy; cy += l.w; } }
 
@@ -64,9 +84,9 @@ function layout(list, stages, needs, W) {
   const cols = flow.map((s, k) => {
     const reach = deals.filter((x) => x.idx >= k);
     const top = TOP + (totalH - reach.length * T) / 2;
-    return { ...s, x: stX(k), reach: reach.length, stay: deals.filter((x) => !x.hold && x.idx === k).length, slot: Object.fromEntries(reach.map((x, i) => [x.id, top + i * T])) };
+    return { ...s, x: stX(k), reach: every.filter((x) => x.idx >= k).length, stay: every.filter((x) => !x.hold && x.idx === k).length, slot: Object.fromEntries(reach.map((x, i) => [x.id, top + i * T])) };
   });
-  return { deals, links, nodes, cols, last, needOf, H: Math.max(TOP + totalH, ny) + 16 };
+  return { deals, links, nodes, cols, last, needOf, groups, H: Math.max(TOP + totalH, ny) + 16 };
 }
 
 /* 끌어다 놓은 뒤 뜨는 메뉴 — 바깥을 누르거나 Esc 로 닫는다 */
@@ -93,7 +113,11 @@ function DropMenu({ menu, needName, onPick, onClose }) {
   );
 }
 
-export default function NeedsFlow({ list, stages, needs: needDefs, selected, initialPin = null, onDeal, onChange, onOrder }) {
+/* title · right · className 은 다른 화면(대시보드 딜 맵의 가치관점)에 넣을 때 카드 머리줄을 맞추는 용도.
+   focusKey: (collapsible 일 때) 바깥에서 범위를 고른 표시 — Executive BI 의 단계 선택. 값이 생기거나 바뀌면 지금 목록에 딜이 있는 니즈만 펼치고 나머지는 접는다.
+   값이 비면 고르기 전의 접힘 상태로 되돌린다.
+   collapsible: 니즈 묶음을 접었다 폈다 한다(니즈 이름 왼쪽의 + / − · 그 줄 맨 위의 모두 접기/펼치기). 접으면 그 니즈의 딜 줄이 사라진다. guides: 묶음마다 옅은 띠 바탕, 단계 열마다 가는 세로선 — Executive BI 에서 쓴다 */
+export default function NeedsFlow({ list, stages, needs: needDefs, selected, initialPin = null, onDeal, onChange, onOrder, title = "전략적 접근", right, className, collapsible = false, guides = false, focusKey = "" }) {
   const [ref, cw] = useWidth();
   const tip = useTooltip();
   const needs = useMemo(() => withNeedColors(needDefs), [needDefs]);
@@ -103,7 +127,24 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
   const [menu, setMenu] = useState(null);   // 놓은 뒤: { x, y, deal, need }
   const svgRef = useRef(null), dragRef = useRef(null), dragged = useRef(false);
   const W = Math.max(MIN_W, cw);
-  const L = useMemo(() => layout(list, stages, needs, W), [list, stages, needs, W]);
+  const [folded, setFolded] = useState(() => new Set()); // 접은 니즈
+  const toggleFold = (id) => setFolded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const beforeFocus = useRef(null); // 범위를 고르기 전의 접힘 상태
+  useEffect(() => {
+    if (!collapsible) return;
+    if (focusKey) {
+      if (beforeFocus.current == null) beforeFocus.current = folded;
+      const open = new Set(list.map((d) => needsOf(d, needs)[0] || NEED_NONE.id));
+      setFolded(new Set([...needs.map((n) => n.id), NEED_NONE.id].filter((id) => !open.has(id))));
+    } else if (beforeFocus.current) {
+      setFolded(beforeFocus.current);
+      beforeFocus.current = null;
+    }
+  }, [focusKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const OFF = collapsible ? SIDE : 0; // 그림 전체를 오른쪽으로 밀어 왼쪽에 버튼 자리를 낸다
+  const L = useMemo(() => layout(list, stages, needs, W - OFF, collapsible ? folded : null, collapsible || guides), [list, stages, needs, W, OFF, collapsible, guides, folded]);
+  const foldable = L.nodes.filter((n) => n.own > 0);
+  const allFolded = foldable.length > 0 && foldable.every((n) => n.fold);
 
   // 강조 우선순위: 끄는 중인 딜 > 가리킨 것 > 세부 패널이 열린 딜(selected) > 고정한 니즈
   // 화면에 놓인 딜 순서(위 → 아래)를 알려 준다 — 세부 패널의 이전·다음 딜이 이 순서를 따른다
@@ -126,7 +167,7 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
   /* 끌기 — 5px 넘게 움직여야 끌기로 본다(그 전에 떼면 평소처럼 클릭 = 세부 열기). 창 전체에서 움직임을 따라간다 */
   const startDrag = (e, x) => {
     if (!onChange || e.button !== 0) return;
-    const point = (ev) => { const r = svgRef.current.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+    const point = (ev) => { const r = svgRef.current.getBoundingClientRect(); return [ev.clientX - r.left - OFF, ev.clientY - r.top]; };
     const needAt = (px, py) => (px < DEAL_X - 6 ? L.nodes.find((n) => py >= n.y - 6 && py <= n.y + Math.max(n.h, NEED_MIN_H) + 6)?.id ?? null : null);
     dragRef.current = { x0: e.clientX, y0: e.clientY, active: false };
     const move = (ev) => {
@@ -178,7 +219,9 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
 
   return (
     <ChartCard
-      title="전략적 접근" hint={`고객 니즈 → 검토한 딜 → 단계 → 상품. 띠 하나 = 사업 1건 · 니즈를 누르면 그 흐름만 남고, 딜을 누르면 세부${onChange ? " · 딜 이름표를 니즈로 끌어다 놓으면 연결을 바꿈" : ""}`}
+      title={title} className={className}
+      right={right}
+      hint={`고객 니즈 → 검토한 딜 → 단계 → 상품. 띠 하나 = 사업 1건 · 니즈를 누르면 그 흐름만 남고, 딜을 누르면 세부${onChange ? " · 딜 이름표를 니즈로 끌어다 놓으면 연결을 바꿈" : ""}`}
       legend={<>
         {L.nodes.map((n) => <span key={n.id}><i style={{ background: n.color }} />{n.name}{n.draft ? " *" : ""}</span>)}
         <span><i style={{ background: "var(--txt)" }} />지금 머무는 단계</span>
@@ -192,6 +235,29 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
           <>
           {cw > 0 && (
             <svg ref={svgRef} className={`nf ${drag ? "dragging" : ""}`} width={W} height={L.H} viewBox={`0 0 ${W} ${L.H}`} role="img" aria-label="고객 니즈가 딜과 닿고 딜이 단계를 밟아 상품이 되는 흐름">
+              <g transform={OFF ? `translate(${OFF}, 0)` : undefined}>
+              {/* 경계 — 묶음마다 번갈아 옅은 바탕(니즈 · 딜 칸까지), 머리줄 아래 가는 선, 단계 열마다 가는 세로선 */}
+              {guides && (
+                <g aria-hidden="true">
+                  {/* 접은 니즈는 항상 바탕을 깔아 한 줄짜리 막대로 보이게 하고, 펼친 묶음은 하나 걸러 깐다. 이웃한 바탕끼리는 2px 띄운다 */}
+                  {L.groups.map((q, i) => (q.fold || i % 2 === 0) && <rect key={q.id} className="nf-band" x={-OFF} y={q.y0 - GROUP_GAP / 2 + 1} width={OFF + DEAL_X + DEAL_W + 8} height={q.y1 - q.y0 + GROUP_GAP - 2} rx={8} />)}
+                  <line className="nf-guide" x1={-OFF} x2={W - OFF} y1={TOP - 11} y2={TOP - 11} />
+                  {L.cols.map((c) => <line key={c.id} className="nf-guide" x1={c.x + ST_BW / 2} x2={c.x + ST_BW / 2} y1={TOP - 11} y2={L.H - 6} />)}
+                </g>
+              )}
+              {/* 모두 접기 / 모두 펼치기 — 니즈마다 있는 + / − 줄의 맨 위(머리줄) */}
+              {collapsible && foldable.length > 0 && (() => {
+                const flipAll = () => setFolded(allFolded ? new Set() : new Set(foldable.map((n) => n.id)));
+                const label = allFolded ? "모두 펼치기" : "모두 접기";
+                return (
+                  <g className="nf-toggle all" role="button" tabIndex={0} aria-label={label} onClick={flipAll} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flipAll(); } }}>
+                    <title>{label}</title>
+                    <rect x={-OFF - 4} y={0} width={34} height={36} className="nf-hit" />
+                    <rect x={-OFF + 2} y={7} width={22} height={22} rx={6} className="box" />
+                    <path d={allFolded ? `M${-OFF + 8},18 h10 M${-OFF + 13},13 v10` : `M${-OFF + 8},18 h10`} />
+                  </g>
+                );
+              })()}
               <text x={NEED_X + NEED_BW} y={22} textAnchor="end" className="nf-col">고객 니즈</text>
               <text x={DEAL_X + 10} y={22} className="nf-col">검토한 딜</text>
               {L.cols.map((c, k) => (
@@ -217,7 +283,18 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
                     <rect x={1} y={n.y - 5} width={NEED_X + NEED_BW + 4} height={Math.max(n.h, NEED_MIN_H) + 10} rx={8} className={box} />
                     <rect x={NEED_X} y={n.y} width={NEED_BW} height={Math.max(n.h, 3)} rx={3} fill={n.color} opacity={n.h ? 1 : 0.45} />
                     <text x={NEED_X - 10} y={ty - 1} textAnchor="end" className="nf-need">{n.name}{n.draft ? " *" : ""}</text>
-                    <text x={NEED_X - 10} y={ty + 15} textAnchor="end" className="nf-s">{n.touch.length}건</text>
+                    <text x={NEED_X - 10} y={ty + 15} textAnchor="end" className="nf-s">{n.touch.length}건{n.fold && n.own > 0 ? " · 접힘" : ""}</text>
+                    {collapsible && n.own > 0 && (() => {
+                      const flip = (e) => { e.stopPropagation(); toggleFold(n.id); };
+                      return (
+                        <g className="nf-toggle" role="button" tabIndex={0} aria-expanded={!n.fold} aria-label={`${n.name} ${n.fold ? "펼치기" : "접기"}`}
+                          onClick={flip} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(e); } }}>
+                          <rect x={-OFF - 4} y={ty - 22} width={34} height={34} className="nf-hit" />
+                          <rect x={-OFF + 2} y={ty - 16} width={22} height={22} rx={6} className="box" />
+                          <path d={n.fold ? `M${-OFF + 8},${ty - 5} h10 M${-OFF + 13},${ty - 10} v10` : `M${-OFF + 8},${ty - 5} h10`} />
+                        </g>
+                      );
+                    })()}
                   </g>
                 );
               })}
@@ -248,6 +325,7 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
               ))}
 
               {drag && <text x={drag.x + 14} y={drag.y + 5} className="nf-ghost">{drag.name}{drag.over ? ` → ${needName(drag.over)}` : ""}</text>}
+              </g>
             </svg>
           )}
           </>
