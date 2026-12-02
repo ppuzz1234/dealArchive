@@ -1,7 +1,8 @@
 /* 딜 등록 / 편집 — 이력서처럼 정해진 항목을 채우면 구조화된 데이터로 축적된다.
    신규 등록 시 작성 중 내용은 브라우저에 자동 보관(새로고침해도 유지)되고,
-   '임시저장'을 누르면 상품명으로 목록에 남아 왼쪽 단계 목록 아래에서 다시 열 수 있다(이 브라우저에만 저장, 첨부 파일 제외).
-   작성 중 내용과 임시저장 목록은 담당자별로 따로 보관한다 — 같은 브라우저에서 담당자를 바꾸면 그 사람의 것만 보인다.
+   '임시저장'을 누르면 상품명으로 목록에 남아 왼쪽 단계 목록 아래에서 다시 열 수 있다(첨부 파일 제외).
+   임시저장 목록은 서버에 담당자별로 저장한다 — 다른 기기에서도 본인 것이 보이고, 다른 담당자에게는 보이지 않는다(backend routes/drafts.js).
+   작성 중 내용(자동 보관)만 이 브라우저에 담당자별로 둔다.
    '슬라이드 업로드'에 딜 심사 노트(.pptx, 딜 1건 = 2장)를 넣으면 장표를 읽어 딜마다 임시저장 항목을 만든다(slides.js). */
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -15,7 +16,7 @@ import { readDeals } from "../slides.js";
 import Select from "../components/Select.jsx";
 
 const DRAFT_KEY = "da.draft";     // 작성 중인 화면 그대로(자동) — 실제 키는 담당자별: da.draft.u{담당자 id}
-const DRAFTS_KEY = "da.drafts";   // 임시저장 목록 [{ id, name, saved_at, data }] — 실제 키는 da.drafts.u{담당자 id}
+const DRAFTS_KEY = "da.drafts";   // 예전에 브라우저에 두던 임시저장 목록 [{ id, name, saved_at, data }] (da.drafts.u{담당자 id}) — 지금은 서버로 옮기고 지운다
 const keyOf = (base, uid) => `${base}.u${uid || 0}`;   // 담당자를 고르지 않은 상태는 u0
 const EMPTY = {
   draft_id: "",                   // 임시저장 목록에서 연 글이면 그 id
@@ -56,7 +57,9 @@ const adoptLegacy = (uid) => {
     }
   } catch { /* 저장 불가 · 깨진 값 — 그대로 둔다 */ }
 };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* 내용 비교 — 키 순서는 무시한다(서버에서 돌아온 값은 키 순서가 달라진다) */
+const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const fmtSaved = (t) => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /* 신규 등록 화면은 담당자가 바뀌면 새로 만든다 — 앞사람이 쓰던 내용·임시저장이 화면에 남지 않게 */
@@ -73,7 +76,8 @@ function DealFormBody() {
   const nav = useNavigate();
   const [f, setF] = useState(() => { if (isEdit) return null; adoptLegacy(userId); return { ...EMPTY, ...(readDraft(userId) || {}) }; });
   const [files, setFiles] = useState([]);
-  const [drafts, setDrafts] = useState(() => readDrafts(userId));
+  const [drafts, setDrafts] = useState([]);            // 서버의 내 임시저장 목록 [{ id, name, saved_at }] — 본문은 열 때 받는다
+  const [base, setBase] = useState(undefined);         // 지금 연 임시저장의 저장된 내용(받기 전에는 undefined)
   const [saving, setSaving] = useState(false);
   const fileInput = useRef(null);
   const slideInput = useRef(null);
@@ -84,6 +88,30 @@ function DealFormBody() {
 
   useEffect(() => { if (isEdit) api.deal(id).then((d) => setF(fromDeal(d))).catch((e) => toast(e.message, "error")); }, [id, isEdit, toast]);
   useEffect(() => { if (!isEdit && f) writeDraft(userId, f); }, [f, isEdit, userId]);
+
+  // 임시저장 목록을 서버에서 받는다. 예전에 이 브라우저에만 두던 것이 있으면 먼저 서버로 옮기고 지운다
+  useEffect(() => {
+    if (isEdit || !userId) return;
+    let off = false;
+    (async () => {
+      try {
+        const old = readDrafts(userId);
+        if (old.length) {
+          const have = new Set((await api.drafts()).map((d) => d.id));
+          for (const d of old) if (d?.id && d.data && !have.has(d.id)) await api.saveDraft(d.id, { name: d.name, data: d.data, saved_at: d.saved_at });
+          try { localStorage.removeItem(keyOf(DRAFTS_KEY, userId)); } catch { /* 저장 불가 */ }
+        }
+        const list = await api.drafts();
+        if (off) return;
+        setDrafts(list);
+        // 새로고침 전에 열어 둔 임시저장 — 저장된 내용을 받아 두어야 '수정 중'인지 알 수 있다. 다른 기기에서 지워졌으면 연결을 끊는다
+        const did = readDraft(userId)?.draft_id;
+        if (did && list.some((d) => d.id === did)) { const d = await api.draft(did); if (!off) setBase({ ...EMPTY, ...d.data, draft_id: did }); }
+        else if (did) setF((x) => (x.draft_id === did ? { ...x, draft_id: "" } : x));
+      } catch (e) { if (!off) toast(`임시저장 목록을 불러오지 못했습니다: ${e.message}`, "error"); }
+    })();
+    return () => { off = true; };
+  }, [isEdit, userId, toast]);
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const cat = meta?.categories.find((c) => c.id === f?.category);
@@ -128,44 +156,46 @@ function DealFormBody() {
     }, isEdit ? "저장했습니다" : "딜을 등록했습니다 — 심사 보드에서 투표를 받을 수 있어요");
     setSaving(false);
     if (out) {
-      if (!isEdit) { writeDraft(userId, null); if (f.draft_id) putDrafts(drafts.filter((d) => d.id !== f.draft_id)); }
+      if (!isEdit) { writeDraft(userId, null); if (f.draft_id) await api.deleteDraft(f.draft_id).catch(() => {}); }
       await reloadDeals();
       nav(`/deals/${out.id}`);
     }
   };
 
-  const putDrafts = (next) => {
-    setDrafts(next);
-    try { localStorage.setItem(keyOf(DRAFTS_KEY, userId), JSON.stringify(next)); return true; } catch { return false; }
-  };
-  // 임시저장하지 않은 변경이 있는지 — 다른 글을 열거나 새로 쓰기 전에 확인한다
+  // 임시저장하지 않은 변경이 있는지 — 다른 글을 열거나 새로 쓰기 전에 확인한다. 저장된 내용을 아직 받지 못했으면 바뀐 것으로 본다
   const savedDraft = drafts.find((d) => d.id === f.draft_id);
-  const dirty = savedDraft ? !same(savedDraft.data, f) : !same({ ...f, draft_id: "" }, EMPTY);
+  const dirty = savedDraft ? !base || !same(base, f) : !same({ ...f, draft_id: "" }, EMPTY);
 
-  const saveDraft = () => {
+  const saveDraft = async () => {
     const did = savedDraft ? f.draft_id : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const data = { ...f, draft_id: did };
-    const item = { id: did, name: f.name.trim() || "(제목 없음)", saved_at: new Date().toISOString(), data };
-    const ok = putDrafts([item, ...drafts.filter((d) => d.id !== did)]);
-    setF(data);
-    ok ? toast(`'${item.name}' 임시저장했습니다${files.length ? " (첨부 파일은 저장되지 않습니다)" : ""}`) : toast("브라우저 저장 공간을 쓸 수 없어 임시저장하지 못했습니다", "error");
+    const item = await run(() => api.saveDraft(did, { name: f.name.trim() || "(제목 없음)", data }));
+    if (!item) return;
+    setDrafts((list) => [item, ...list.filter((d) => d.id !== did)]);
+    setF(data); setBase(data);
+    toast(`'${item.name}' 임시저장했습니다${files.length ? " (첨부 파일은 저장되지 않습니다)" : ""}`);
   };
-  const openDraft = (d) => {
+  const openDraft = async (d) => {
     if (d.id === f.draft_id && !dirty) return;
     if (dirty && !confirm("임시저장하지 않은 내용은 사라집니다. 불러올까요?")) return;
-    setF({ ...EMPTY, ...d.data, draft_id: d.id });
+    const got = await run(() => api.draft(d.id));
+    if (!got) return;
+    const data = { ...EMPTY, ...got.data, draft_id: d.id };
+    setF(data); setBase(data);
     setFiles([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const removeDraft = (d) => {
+  const removeDraft = async (d) => {
     if (!confirm(`임시저장한 '${d.name}'을(를) 삭제할까요?`)) return;
-    putDrafts(drafts.filter((x) => x.id !== d.id));
+    if (!(await run(() => api.deleteDraft(d.id)))) return;
+    setDrafts((list) => list.filter((x) => x.id !== d.id));
     if (d.id === f.draft_id) setF((x) => ({ ...x, draft_id: "" }));
   };
 
   // ---------- 슬라이드 업로드 ----------
   const pickSlide = (file) => {
     if (!file || slideBusy) return;
+    if (!userId) { toast("먼저 오른쪽 위에서 담당자를 선택하세요", "error"); return; }
     const ext = file.name.split(".").pop().toLowerCase();
     if (ext !== "pptx") {
       toast(ext === "ppt" || ext === "pdf" ? `.${ext} 파일은 읽을 수 없습니다. PowerPoint에서 .pptx 로 저장해 올려 주세요` : "PowerPoint(.pptx) 파일만 올릴 수 있습니다", "error");
@@ -193,13 +223,18 @@ function DealFormBody() {
         const did = `${now}-s${i}`;
         return { id: did, name: d.fields.name, saved_at: new Date(now).toISOString(), data: { ...EMPTY, ...d.fields, plan: d.plan, slides: d.slides, draft_id: did } };
       });
-      if (!putDrafts(items)) { toast("브라우저 저장 공간을 쓸 수 없어 임시저장 목록을 만들지 못했습니다", "error"); return; }
-      setF(items[0].data);
+      // 서버의 내 임시저장을 비우고 슬라이드의 딜로 다시 채운다
+      await api.clearDrafts();
+      const saved = [];
+      for (const it of items) saved.push(await api.saveDraft(it.id, { name: it.name, data: it.data, saved_at: it.saved_at }));   // 같은 시각으로 넣어 슬라이드 순서대로 보이게
+      setDrafts(saved);
+      setF(items[0].data); setBase(items[0].data);
       setFiles([]);
       window.scrollTo({ top: 0, behavior: "smooth" });
       toast(`슬라이드에서 딜 ${items.length}건을 불러왔습니다${aiFailed ? ` (AI 추천 ${aiFailed}건 실패)` : ""} — 분류·평가를 채운 뒤 등록하세요`);
     } catch (e) {
       toast(`슬라이드를 읽지 못했습니다: ${e.message}`, "error");
+      api.drafts().then(setDrafts).catch(() => {});   // 서버에 반쯤 반영됐을 수 있으니 목록을 다시 맞춘다
     } finally {
       setSlideBusy(false);
     }

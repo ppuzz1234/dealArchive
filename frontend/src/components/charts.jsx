@@ -34,9 +34,18 @@ export function useWidth() {
   return [ref, w];
 }
 
+/* 터치에서는 툴팁을 띄우지 않는다 — 터치는 누른 자리에 '마우스 이동'만 생기고 '벗어남'이 오지 않아, 한 번 뜬 툴팁이 꺼지지 않는다.
+   마지막 입력이 터치였는지 기억해 두고(마우스·펜을 쓰면 다시 풀림) 그동안의 show 는 무시한다. */
+let touching = false;
+if (typeof window !== "undefined") {
+  const note = (e) => { touching = e.pointerType === "touch"; };
+  window.addEventListener("pointerdown", note, true);
+  window.addEventListener("pointermove", note, true);
+}
+
 export function useTooltip() {
   const [tip, setTip] = useState(null);
-  const place = (x, y, content) => setTip({ x, y, content });
+  const place = (x, y, content) => { if (!touching) setTip({ x, y, content }); };
   const show = (e, content) => place(e.clientX, e.clientY, content);
   const showAt = (el, content) => {
     const r = el.getBoundingClientRect();

@@ -145,3 +145,14 @@ alter table users add column if not exists is_admin boolean not null default fal
 
 -- 썸네일(프로필 사진) — 브라우저에서 192px 정사각형으로 줄인 그림의 data URL. 없으면 이름 글자를 쓴다
 alter table users add column if not exists avatar text;
+
+-- 임시저장 — 딜 등록 화면에서 쓰다 만 글('임시저장' 버튼 · 슬라이드 업로드로 만든 항목). 본인에게만 내려보낸다 — src/routes/drafts.js
+-- id 는 화면이 만든 문자열이라 담당자 안에서만 고유. data 는 등록 양식의 값 그대로(상품화 방안 · 원본 슬라이드 도형 포함)
+create table if not exists drafts (
+  user_id   integer not null references users(id) on delete cascade,
+  id        text not null,
+  name      text not null,
+  data      jsonb not null,
+  saved_at  timestamptz not null default now(),
+  primary key (user_id, id)
+);

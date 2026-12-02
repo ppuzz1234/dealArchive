@@ -29,6 +29,11 @@ export const api = {
   deals: (status) => req(`/deals${status ? `?status=${status}` : ""}`),
   ownerGrades: (by) => req(`/deals/owner-grades${by ? `?by=${by}` : ""}`),
   deal: (id) => req(`/deals/${id}`),
+  drafts: () => req("/drafts"),                                   // 내 임시저장 목록 [{ id, name, saved_at }]
+  draft: (id) => req(`/drafts/${id}`),                            // 한 건 + data
+  saveDraft: (id, d) => req(`/drafts/${id}`, { method: "PUT", body: d }),
+  deleteDraft: (id) => req(`/drafts/${id}`, { method: "DELETE" }),
+  clearDrafts: () => req("/drafts", { method: "DELETE" }),
   slideSuggest: (text) => req("/slides/suggest", { method: "POST", body: { text } }),
   createDeal: (d) => req("/deals", { method: "POST", body: d }),
   updateDeal: (id, d) => req(`/deals/${id}`, { method: "PUT", body: d }),
