@@ -1,15 +1,21 @@
 /* 경영진 이슈 — 딜마다 생기는 보고 건. 그 딜의 담당자가 경영진에게 올리는 이슈(주제별)와, 그에 대한 경영진의 피드백.
    이슈: 누구나 읽는다. 쓰기는 그 딜의 담당자 또는 관리자(딜은 필수). 고치기 · 지우기 · 완료 처리는 쓴 사람 또는 관리자.
-   피드백: 체크("챙기겠습니다" — 한 사람이 한 이슈에 하나, 다시 누르면 취소)와 코멘트. 경영진으로 지정된 사람(users.is_exec)만 남긴다.
-           다른 담당자는 보기만 한다. 코멘트 지우기는 쓴 사람 또는 관리자.
+   thread: 이슈마다 시간순으로 쌓이는 기록(exec_issue_feedback). kind = go(진행) · hold(재검토) · comment(경영진 코멘트) · reply(담당자 답글).
+           판단(go · hold · comment)은 경영진으로 지정된 사람(users.is_exec)만, 답글은 그 딜의 담당자 · 이슈를 쓴 사람 · 관리자만 남긴다.
+           지우기는 쓴 사람 또는 관리자.
+   첨부: 판단 · 답글마다 파일(최대 5개, 파일당 15MB — DB 에 보관)과 링크(최대 5개, http/https)를 붙일 수 있다(exec_issue_files).
+         multipart 로 보낸다: files(파일들) · links(주소 배열의 JSON 글자) · verdict · body. 글과 함께 지워진다.
    경영진 지정: 관리자만(PUT /exec/users/:id). 로그인이 없어 화면에서 그 사람을 고르면 누구나 그 권한으로 쓸 수 있다는 한계는 그대로다. */
 import { Router } from "express";
+import multer from "multer";
 import { query } from "../db.js";
 import { wrap, HttpError, requireUser, clean } from "../lib/http.js";
 import { canManage, isAdmin } from "../lib/auth.js";
 import { ISSUE_CATEGORIES } from "../taxonomy.js";
 
 const r = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 5 } });
+const MAX_LINKS = 5;
 const SELECT = `select i.id, i.category, i.title, i.body, i.ask, to_char(i.due_on, 'YYYY-MM-DD') as due_on, i.status, i.deal_id, d.name as deal_name, d.owner_id as deal_owner_id,
                        i.user_id, u.name as user_name, i.created_at, i.updated_at
                 from exec_issues i join users u on u.id = i.user_id left join deals d on d.id = i.deal_id`;
@@ -22,6 +28,29 @@ const requireExec = async (req) => {
   if (!(await isExec(userId))) throw new HttpError(403, "경영진으로 지정된 사람만 남길 수 있습니다");
   return userId;
 };
+const VERDICTS = ["go", "hold"];
+const text1000 = (v) => { const t = clean(v); if (t && t.length > 1000) throw new HttpError(400, "1000자까지 쓸 수 있습니다"); return t; };
+/* 요청에 딸린 첨부 — 링크는 http/https 주소만 받는다 */
+function attachmentsOf(req) {
+  let links = req.body?.links ?? [];
+  if (typeof links === "string") { try { links = JSON.parse(links); } catch { throw new HttpError(400, "링크 형식이 올바르지 않습니다"); } }
+  if (!Array.isArray(links)) throw new HttpError(400, "링크 형식이 올바르지 않습니다");
+  if (links.length > MAX_LINKS) throw new HttpError(400, `링크는 ${MAX_LINKS}개까지 붙일 수 있습니다`);
+  const urls = links.map((v) => {
+    let u;
+    try { u = new URL(String(v).trim()); } catch { throw new HttpError(400, "링크 주소가 올바르지 않습니다"); }
+    if (!["http:", "https:"].includes(u.protocol) || u.href.length > 2000) throw new HttpError(400, "링크는 http 또는 https 주소만 붙일 수 있습니다");
+    return u.href;
+  });
+  return { files: req.files || [], urls };
+}
+async function saveAttachments(feedbackId, { files, urls }) {
+  for (const f of files) {
+    const filename = Buffer.from(f.originalname, "latin1").toString("utf8"); // multer 는 파일명을 latin1 로 읽는다 — 한글 복원
+    await query("insert into exec_issue_files(feedback_id, kind, filename, mime, size, data) values ($1,'file',$2,$3,$4,$5)", [feedbackId, filename, f.mimetype, f.size, f.buffer]);
+  }
+  for (const url of urls) await query("insert into exec_issue_files(feedback_id, kind, url) values ($1,'link',$2)", [feedbackId, url]);
+}
 const idOf = (v) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "번호가 올바르지 않습니다"); return n; };
 
 /* 입력 정리 — 딜 · 주제 · 제목 · 내용은 필수. 새로 쓸 때(userId 를 주면)는 그 딜의 담당자 또는 관리자인지도 본다 */
@@ -52,7 +81,9 @@ async function own(id, userId) {
 /* 전체 이슈 + 각 이슈의 피드백 — 진행 중 먼저, 최근에 고친 순 */
 r.get("/issues", wrap(async (_req, res) => {
   const [issues, fb] = await Promise.all([query(`${SELECT} order by (i.status = 'done'), i.updated_at desc, i.id desc`), query(`${FB} order by f.created_at, f.id`)]);
-  res.json(issues.rows.map((i) => ({ ...i, feedback: fb.rows.filter((f) => f.issue_id === i.id) })));
+  const files = (await query("select id, feedback_id, kind, filename, mime, size, url from exec_issue_files order by id")).rows;
+  const thread = fb.rows.map((f) => ({ ...f, attachments: files.filter((x) => x.feedback_id === f.id) }));
+  res.json(issues.rows.map((i) => ({ ...i, feedback: thread.filter((f) => f.issue_id === i.id) })));
 }));
 
 r.post("/issues", wrap(async (req, res) => {
@@ -77,24 +108,42 @@ r.delete("/issues/:id", wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-/* 체크 켜기/끄기 — { on } · 경영진만 */
-r.put("/issues/:id/check", wrap(async (req, res) => {
+/* 경영진 판단 — { verdict: "go" 진행 | "hold" 재검토 | 없음(코멘트만), body } · 경영진만.
+   재검토와 코멘트만은 내용이 필수. 판단을 바꿔도 앞의 기록은 지우지 않고 새 줄로 쌓는다(thread) */
+r.post("/issues/:id/feedback", upload.array("files"), wrap(async (req, res) => {
   const userId = await requireExec(req), id = idOf(req.params.id);
   if (!(await query("select 1 from exec_issues where id = $1", [id])).rows[0]) throw new HttpError(404, "이슈를 찾을 수 없습니다");
-  await query("delete from exec_issue_feedback where issue_id = $1 and kind = 'check' and user_id = $2", [id, userId]);
-  if (req.body?.on) await query("insert into exec_issue_feedback(issue_id, kind, user_id) values ($1,'check',$2)", [id, userId]);
-  res.json({ ok: true, on: !!req.body?.on });
+  const verdict = req.body?.verdict || null;
+  if (verdict && !VERDICTS.includes(verdict)) throw new HttpError(400, "판단 값이 올바르지 않습니다");
+  const body = text1000(req.body?.body), att = attachmentsOf(req);
+  if (!body && verdict === "hold") throw new HttpError(400, "재검토는 사유를 적어 주세요");
+  if (!body && !verdict && !att.files.length && !att.urls.length) throw new HttpError(400, "코멘트 내용을 입력하세요");
+  const { rows } = await query("insert into exec_issue_feedback(issue_id, kind, body, user_id) values ($1,$2,$3,$4) returning id", [id, verdict || "comment", body, userId]);
+  await saveAttachments(rows[0].id, att);
+  res.status(201).json({ ok: true });
 }));
 
-/* 코멘트 — { body } · 경영진만 */
-r.post("/issues/:id/comments", wrap(async (req, res) => {
-  const userId = await requireExec(req), id = idOf(req.params.id);
-  if (!(await query("select 1 from exec_issues where id = $1", [id])).rows[0]) throw new HttpError(404, "이슈를 찾을 수 없습니다");
-  const body = clean(req.body?.body);
-  if (!body) throw new HttpError(400, "코멘트 내용을 입력하세요");
-  if (body.length > 1000) throw new HttpError(400, "코멘트는 1000자까지 쓸 수 있습니다");
-  await query("insert into exec_issue_feedback(issue_id, kind, body, user_id) values ($1,'comment',$2,$3)", [id, body, userId]);
+/* 담당자 답글 — { body } · 그 딜의 담당자, 이슈를 쓴 사람, 관리자 */
+r.post("/issues/:id/replies", upload.array("files"), wrap(async (req, res) => {
+  const userId = requireUser(req), id = idOf(req.params.id);
+  const { rows } = await query("select i.user_id, d.owner_id from exec_issues i left join deals d on d.id = i.deal_id where i.id = $1", [id]);
+  if (!rows[0]) throw new HttpError(404, "이슈를 찾을 수 없습니다");
+  const mine = rows[0].user_id === userId || (rows[0].owner_id != null && rows[0].owner_id === userId) || (await isAdmin(userId));
+  if (!mine) throw new HttpError(403, "그 딜의 담당자(또는 관리자)만 답글을 달 수 있습니다");
+  const body = text1000(req.body?.body), att = attachmentsOf(req);
+  if (!body && !att.files.length && !att.urls.length) throw new HttpError(400, "답글 내용을 입력하세요");
+  const fb = await query("insert into exec_issue_feedback(issue_id, kind, body, user_id) values ($1,'reply',$2,$3) returning id", [id, body, userId]);
+  await saveAttachments(fb.rows[0].id, att);
   res.status(201).json({ ok: true });
+}));
+
+/* 첨부 파일 내려받기 */
+r.get("/files/:id", wrap(async (req, res) => {
+  const { rows } = await query("select filename, mime, data from exec_issue_files where id = $1 and kind = 'file'", [idOf(req.params.id)]);
+  if (!rows[0]) throw new HttpError(404, "파일을 찾을 수 없습니다");
+  res.setHeader("Content-Type", rows[0].mime || "application/octet-stream");
+  res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(rows[0].filename)}`);
+  res.send(Buffer.from(rows[0].data));
 }));
 
 r.delete("/feedback/:id", wrap(async (req, res) => {

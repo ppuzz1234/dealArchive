@@ -16,7 +16,7 @@ export default function People() {
     catch (err) { toast(err.message, "error"); }
   };
 
-  // 경영진 지정 — Executive BI 에서 이슈에 "챙기겠습니다" · 코멘트를 남길 수 있는 사람. 관리자만 바꾼다
+  // 경영진 지정 — Executive BI 에서 이슈에 판단(진행 · 재검토)과 코멘트를 남길 수 있는 사람. 관리자만 바꾼다
   const setExec = async (u) => { if (await run(() => api.setExec(u.id, !u.is_exec), u.is_exec ? `${u.name}님의 경영진 지정을 풀었습니다` : `${u.name}님을 경영진으로 지정했습니다`)) reloadUsers(); };
 
   return (
@@ -42,7 +42,7 @@ export default function People() {
                     <td className="num">{open || "-"}</td>
                     <td style={{ textAlign: "right" }}>
                       <span className="row" style={{ justifyContent: "flex-end" }}>
-                        {me?.is_admin && <button className="btn ghost sm" onClick={() => setExec(u)} title="경영진만 Executive BI 의 이슈에 '챙기겠습니다'와 코멘트를 남길 수 있습니다">{u.is_exec ? "경영진 해제" : "경영진 지정"}</button>}
+                        {me?.is_admin && <button className="btn ghost sm" onClick={() => setExec(u)} title="경영진만 Executive BI 의 이슈에 진행 · 재검토 판단과 코멘트를 남길 수 있습니다">{u.is_exec ? "경영진 해제" : "경영진 지정"}</button>}
                         {me?.id !== u.id && <button className="btn sm" onClick={() => setUserId(u.id)}>이 사람으로 전환</button>}
                       </span>
                     </td>

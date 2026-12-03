@@ -1021,7 +1021,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .sn-more { display: inline-block; margin-top: 10px; font-size: 12.5px; color: var(--accent-ink); font-weight: 600; }
 .sn-more:hover { text-decoration: underline; }
 .sn-actions { display: flex; gap: 2px; margin-top: -4px; }
-.sn-steps { margin-bottom: 10px; }
 .sn-hint { margin: 0 0 16px; color: var(--txt-3); font-size: 12.5px; }
 .sn-list.full .sn-stage { padding-bottom: 18px; }
 .sn-add { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -1144,7 +1143,8 @@ button.xbi-chip.warn { cursor: pointer; border-color: var(--accent-line); color:
 .xbi-moving button:last-child { border-bottom: 0; }
 .xbi-moving button b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xbi-moving button .muted { font-size: 12.5px; }
-.xbi-fbsum { display: grid; grid-template-columns: 1fr 1fr; }
+.xbi-fbsum { display: grid; grid-template-columns: repeat(3, 1fr); }
+.xbi-fbsum .wait b { color: var(--accent-ink); }
 .xbi-fbsum div { display: flex; flex-direction: column; }
 .xbi-fbsum b { font-size: 34px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
 .xbi-fbsum span { font-size: 12.5px; color: var(--txt-3); }
@@ -1247,6 +1247,72 @@ button.xbi-chip.warn { cursor: pointer; border-color: var(--accent-line); color:
 .xbi-sec.issue h5::before, .xbi-sec.risk h5::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: currentColor; margin-right: 8px; }
 .xbi-text { margin: 0; font-size: 16px; line-height: 1.65; color: var(--txt); white-space: pre-line; }
 .xbi-text.clamp { color: var(--txt-2); font-size: 14.5px; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+/* 이슈 상태 표시 — 판단 대기(테두리만) · 진행(초록) · 재검토(붉은색) · 답변 도착(강조색) · 완료(흐림) */
+.xst { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line-strong); font-size: 12.5px; font-weight: 800; color: var(--txt-3); white-space: nowrap; }
+.xst.go { border-color: transparent; background: var(--good); color: #fff; }
+.xst.hold { border-color: transparent; background: var(--danger); color: #fff; }
+.xst.replied { border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); }
+.xst.done { border-color: transparent; background: var(--panel-2); }
+/* thread — 경영진 판단과 담당자 답글이 시간순으로. 답글은 들여쓴다 */
+.xth { margin-top: 14px; display: grid; gap: 14px; }
+.xth-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.xth-list li { display: flex; align-items: flex-start; gap: 10px; }
+.xth-list li.reply { margin-left: 28px; }
+.xth-list li > div { flex: 1; min-width: 0; }
+.xth-list .by { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 13.5px; }
+.xth-list .by > span:not(.xst) { color: var(--txt-3); font-size: 12px; }
+.xth-list .by .xst { height: 22px; padding: 0 8px; font-size: 12px; }
+.xth-list p { margin: 4px 0 0; font-size: 15px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.xth-compose { display: grid; gap: 10px; }
+.xth-compose textarea { width: 100%; min-height: 64px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--txt); font: inherit; font-size: 15px; line-height: 1.5; resize: none; }
+.xth-compose textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.xth-acts { display: flex; gap: 8px; }
+.xth-acts .btn { height: 52px; margin-left: auto; }
+.xth-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 132px; height: 52px; padding: 0 20px; border-radius: 12px; border: 1.5px solid; background: var(--panel); font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.xth-btn.go { border-color: var(--good); color: var(--good); }
+.xth-btn.hold { border-color: var(--danger); color: var(--danger); }
+.xth-btn.go:not(:disabled):hover, .xth-btn.go:not(:disabled):active { background: var(--good); color: #fff; }
+.xth-btn.hold:not(:disabled):hover, .xth-btn.hold:not(:disabled):active { background: var(--danger); color: #fff; }
+.xth-btn:disabled { opacity: 0.4; cursor: default; }
+.xth-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 첨부 — 파일: 상자 + 종류 딱지(확장자별 색) + 파일명 + 크기 · 링크: 상자 없이 고리 아이콘 + 사이트/호스트 강조 + 흐린 경로 + ↗ */
+.xat-wrap { display: grid; gap: 6px; margin-top: 8px; }
+.xat-list { display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.xat-list.links { flex-direction: column; gap: 2px; }
+.xat { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
+.xat > a, .xat > .in { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: inherit; text-decoration: none; }
+.xat.file { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
+.xat.file > a, .xat.file > .in { height: 38px; padding: 0 12px 0 6px; }
+.xat.file > a:hover .nm { text-decoration: underline; }
+.xat .ext { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 26px; padding: 0 5px; border-radius: 5px; background: #6b7280; color: #fff; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; }
+.xat .ext.pdf { background: #d1453b; } .xat .ext.xls { background: #1e8e4e; } .xat .ext.ppt { background: #d9682b; } .xat .ext.doc { background: #2f6fd6; } .xat .ext.img { background: #7a55c7; } .xat .ext.zip { background: #8a6d3b; }
+.xat .nm { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xat .sz { flex: none; font-size: 12px; color: var(--txt-3); font-variant-numeric: tabular-nums; }
+.xat.link > a { min-height: 30px; gap: 6px; color: var(--accent-ink); font-size: 14px; }
+.xat.link > a > svg { flex: none; }
+.xat.link .site { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); font-style: normal; font-size: 11.5px; font-weight: 800; }
+.xat.link b { flex: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.xat.link .rest { color: var(--txt-3); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xat.link .out { flex: none; font-size: 12px; }
+.xat > button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-right: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--txt-3); cursor: pointer; }
+.xat > button:hover { background: var(--panel-2); color: var(--txt); }
+.xat-tray { display: grid; gap: 8px; }
+.xat-url { display: flex; gap: 8px; }
+.xat-url input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--txt); font: inherit; font-size: 14.5px; }
+.xat-url input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.xat-url .btn { height: 44px; }
+.xat-tools { display: inline-flex; gap: 2px; }
+.xat-tools .btn { width: 46px; height: 46px; padding: 0; justify-content: center; }
+.xat-tools .btn.on { background: var(--accent-soft); color: var(--accent-ink); }
+.xth-acts .xat-tools { margin-left: auto; }
+.xth-acts .xat-tools .btn { height: 52px; margin-left: 0; }
+.xth-acts .xat-tools + .btn { margin-left: 0; }
+.xth-reply { display: grid; gap: 8px; }
+/* 이슈 패널에서는 판단 입력을 패널 아래에 붙여 둔다 */
+.xbi-panel .xbi-sec.fb { flex: 1 0 auto; display: flex; flex-direction: column; }
+.xbi-panel .xth { flex: 1; display: flex; flex-direction: column; }
+.xbi-panel .xth-compose { position: sticky; bottom: -34px; margin: auto -30px -34px; padding: 14px 30px calc(20px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+.isu-fb .xth { margin-top: 8px; }
 .xfb { margin-top: 14px; display: grid; gap: 12px; }
 .xfb-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .xfb-row .who { font-size: 13.5px; font-weight: 700; color: var(--good); }

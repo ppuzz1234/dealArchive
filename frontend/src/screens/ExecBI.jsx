@@ -4,7 +4,7 @@
      2 우선순위 · 분류 — 우선순위 매트릭스 · 분류 드릴다운이 화면을 반씩 채운다
      3 이슈 · 일정 — 다가오는 일정(전체 일정 + 이슈의 기한) · 주제별 건수 · 선정 이후 딜마다 한 타일, 그 안에 그 딜의 경영진 이슈
        (이슈는 그 딜의 담당자가 이슈 보고 화면 screens/Issues.jsx 나 딜 상세에서 쓴다)
-   이슈를 누르면 오른쪽에서 전체 내용이 열리고, 경영진으로 지정된 사람은 체크("챙기겠습니다")와 코멘트를 남긴다(다른 담당자는 보기만) — backend routes/exec.js.
+   이슈를 누르면 오른쪽에서 전체 내용이 열리고, 경영진으로 지정된 사람은 판단(진행 · 재검토 + 코멘트)을 남기고 담당자는 답글을 단다(이슈마다 thread) — backend routes/exec.js.
    딜을 누르면 딜 요약 패널이 열린다(진척 · 검토 필요 사항 · 리스크 · 이 딜의 경영진 이슈).
    프레임 고정: 바깥은 touch-action none(브라우저가 끌거나 확대하지 않음), 안쪽 스크롤 영역(.xbi-scroll · 리본)만 pan-y.
    그래서 세로로 밀면 그 영역이 움직이고, 가로로 밀면 이 화면이 받아 뷰를 넘긴다. */
@@ -14,7 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { ATTRACT_IDS, EASE_IDS, SCHEDULE_KINDS, avg, catName, consensus, ddayOf, fmtDate, fmtDday, fmtMD, groupScore, scoreOf, stageOf } from "../lib.js";
-import { ISSUE_STAGES, IssueFeedback, dueText, issueCatName } from "../components/Issues.jsx";
+import { ISSUE_STAGES, IssueState, IssueThread, dueText, issueCatName, issueState, needsExec } from "../components/Issues.jsx";
 import NeedsFlow from "../components/NeedsFlow.jsx";
 import { StageNoteList } from "../components/StageNotes.jsx";
 import { UserPicker } from "../components/Shell.jsx";
@@ -45,7 +45,6 @@ export default function ExecBI() {
   const [issues, setIssues] = useState([]);
   const reloadIssues = useCallback(() => api.issues().then(setIssues).catch(() => {}), []);
   useEffect(() => { reloadIssues(); }, [reloadIssues]);
-  const check = async (issue, on) => { if (await run(() => api.issueCheck(issue.id, on))) await reloadIssues(); };
 
   // 화면을 덮는 동안 바탕 페이지가 움직이지 않게 잠근다
   useEffect(() => {
@@ -177,7 +176,7 @@ export default function ExecBI() {
             </Pane>
 
             <Pane on={v === 2} label={VIEWS[2]} className="xbi-v3">
-              <IssueView issues={issues} all={all} meta={meta} schedule={schedule} me={me} onCheck={check} onIssue={openIssue} onDeal={openDeal} />
+              <IssueView issues={issues} all={all} meta={meta} schedule={schedule} onIssue={openIssue} onDeal={openDeal} />
             </Pane>
           </div>
         </div>
@@ -253,22 +252,22 @@ function usePager(count, v, setV, locked) {
 /* ---------- 뷰 3: 이슈 · 일정 — 선정 이후 딜마다 한 타일, 그 안에 그 딜에서 올라온 경영진 이슈 ---------- */
 const STAGE_RANK = { launched: 3, structuring: 2, selected: 1 };
 
-function IssueView({ issues, all, meta, schedule, me, onCheck, onIssue, onDeal }) {
+function IssueView({ issues, all, meta, schedule, onIssue, onDeal }) {
   const cats = meta.issue_categories || [];
   const stages = meta.stages;
   const [cat, setCat] = useState("");
-  const [scope, setScope] = useState("open"); // open 진행 중 · wait 피드백 대기 · done 완료
+  const [scope, setScope] = useState("open"); // open 진행 중 · wait 판단 필요(판단 대기 · 답변 도착) · done 완료
   const tied = issues.filter((i) => all.some((d) => d.id === i.deal_id)); // 딜에 달린 이슈만(딜이 지워진 것은 뺀다)
   const open = tied.filter((i) => i.status !== "done");
-  const inScope = (i) => (scope === "done" ? i.status === "done" : scope === "wait" ? i.status !== "done" && i.feedback.length === 0 : i.status !== "done");
+  const inScope = (i) => (scope === "done" ? i.status === "done" : scope === "wait" ? needsExec(i) : i.status !== "done");
   const scoped = tied.filter(inScope);
   const narrowed = !!cat || scope !== "open"; // 좁혀 보는 중이면 해당 이슈가 없는 딜은 숨긴다
-  // 딜 타일 — 선정 이후 딜 + 이슈가 걸린 딜. 피드백을 기다리는 이슈가 많은 딜 먼저
+  // 딜 타일 — 선정 이후 딜 + 이슈가 걸린 딜. 경영진이 볼 차례인 이슈(판단 대기 · 답변 도착)가 많은 딜 먼저
   const tiles = all.filter((d) => ISSUE_STAGES.includes(d._stage) || scoped.some((i) => i.deal_id === d.id))
     .map((d) => {
       const mine = scoped.filter((i) => i.deal_id === d.id);
       const rows = mine.filter((i) => !cat || i.category === cat).sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
-      return { d, rows, wait: mine.filter((i) => i.status !== "done" && i.feedback.length === 0).length };
+      return { d, rows, wait: mine.filter(needsExec).length };
     })
     .filter((t) => t.rows.length || !narrowed)
     .sort((a, b) => b.wait - a.wait || b.rows.length - a.rows.length || (STAGE_RANK[b.d._stage] || 0) - (STAGE_RANK[a.d._stage] || 0));
@@ -277,8 +276,8 @@ function IssueView({ issues, all, meta, schedule, me, onCheck, onIssue, onDeal }
     ...(schedule || []).filter((e) => ddayOf(e.date) >= 0).map((e) => ({ key: `s${e.id ?? e.kind + e.date}`, date: e.date, title: SCHEDULE_KINDS[e.kind] || e.kind, note: e.note })),
     ...open.filter((i) => i.due_on && ddayOf(i.due_on) >= 0).map((i) => ({ key: `i${i.id}`, date: i.due_on, title: i.title, note: i.deal_name, issue: i.id })),
   ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
-  const taken = open.filter((i) => i.feedback.some((x) => x.kind === "check")).length;
-  const SCOPES = [["open", "진행 중"], ["wait", "피드백 대기"], ["done", "완료"]];
+  const count = (st) => open.filter((i) => issueState(i) === st).length;
+  const SCOPES = [["open", "진행 중"], ["wait", "판단 필요"], ["done", "완료"]];
   return (
     <>
       <div className="xbi-side">
@@ -303,15 +302,15 @@ function IssueView({ issues, all, meta, schedule, me, onCheck, onIssue, onDeal }
           </div>
         </section>
         <section className="card xbi-card">
-          <div className="card-head"><h3>경영진 피드백</h3></div>
-          <div className="card-body xbi-fbsum"><div><b>{taken}</b><span>챙기겠습니다</span></div><div><b>{open.filter((i) => i.feedback.length === 0).length}</b><span>피드백 대기</span></div></div>
+          <div className="card-head"><h3>경영진 판단</h3></div>
+          <div className="card-body xbi-fbsum"><div className="wait"><b>{open.filter(needsExec).length}</b><span>판단 필요</span></div><div><b>{count("go")}</b><span>진행</span></div><div><b>{count("hold")}</b><span>재검토</span></div></div>
         </section>
       </div>
 
       <section className="card xbi-card grow">
         <div className="card-head">
           <h3>딜별 이슈{cat ? ` · ${issueCatName(meta, cat)}` : ""}</h3>
-          <span className="hint">선정된 딜마다 담당자가 올린 이슈입니다. 이슈를 누르면 전체 내용과 피드백, 딜 이름을 누르면 딜 요약이 열립니다</span>
+          <span className="hint">선정된 딜마다 담당자가 올린 이슈입니다. 이슈를 누르면 전체 내용과 판단 기록, 딜 이름을 누르면 딜 요약이 열립니다</span>
           <div className="right row">
             <div className="seg" role="tablist" aria-label="범위">
               {SCOPES.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={scope === id} className={scope === id ? "on" : ""} onClick={() => setScope(id)}>{name}</button>)}
@@ -325,11 +324,10 @@ function IssueView({ issues, all, meta, schedule, me, onCheck, onIssue, onDeal }
                 <span className="bi-pill"><i style={{ background: stageVar(stages, d._stage) }} />{stages.find((s) => s.id === d._stage)?.name}</span>
                 <h4>{d.name}</h4>
                 <span className="who">{d._owner}</span>
-                <span className={`xd-sum ${wait ? "wait" : ""}`}>{rows.length === 0 ? "이슈 없음" : wait ? `피드백 대기 ${wait}` : `이슈 ${rows.length}`}</span>
+                <span className={`xd-sum ${wait ? "wait" : ""}`}>{rows.length === 0 ? "이슈 없음" : wait ? `판단 필요 ${wait}` : `이슈 ${rows.length}`}</span>
               </header>
               {rows.map((i) => {
-                const cks = i.feedback.filter((x) => x.kind === "check"), on = !!me && cks.some((x) => x.user_id === me.id);
-                const cm = i.feedback.length - cks.length;
+                const cm = i.feedback.length;
                 const n = i.due_on ? ddayOf(i.due_on) : null;
                 return (
                   <div key={i.id} className={`xd-row ${i.status === "done" ? "done" : ""}`} role="button" tabIndex={0} onClick={() => onIssue(i.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onIssue(i.id); }}>
@@ -338,13 +336,7 @@ function IssueView({ issues, all, meta, schedule, me, onCheck, onIssue, onDeal }
                     <span className="xd-end">
                       {n != null && i.status !== "done" && <span className={`xd-due ${n <= 1 ? "hot" : ""}`}>{fmtDday(n)}</span>}
                       {cm > 0 && <span className="cm"><Icon name="msg" width={15} />{cm}</span>}
-                      {me?.is_exec ? (
-                        <button type="button" className={`xfb-check ${on ? "on" : ""} ${cks.length ? "any" : ""}`} aria-pressed={on}
-                          title={cks.length ? `${cks.map((x) => x.user_name).join(", ")} — 챙기겠습니다` : "챙기겠습니다"}
-                          onClick={(e) => { e.stopPropagation(); onCheck(i, !on); }}>
-                          <Icon name="check" width={16} weight="bold" />{cks.length > 0 && <span>{cks.length}</span>}
-                        </button>
-                      ) : cks.length > 0 && <span className="xfb-state" title={`${cks.map((x) => x.user_name).join(", ")} — 챙기겠습니다`}><Icon name="check" width={15} weight="bold" />{cks.map((x) => x.user_name).join(" · ")}</span>}
+                      <IssueState issue={i} />
                     </span>
                   </div>
                 );
@@ -357,7 +349,7 @@ function IssueView({ issues, all, meta, schedule, me, onCheck, onIssue, onDeal }
   );
 }
 
-/* ---------- 이슈 패널 — 전체 내용과 경영진 피드백 ---------- */
+/* ---------- 이슈 패널 — 전체 내용과 thread(경영진 판단 · 담당자 답글). 경영진의 판단 입력은 이 패널에만 있다 ---------- */
 function IssuePanel({ issue, meta, onDeal, onChange, onClose }) {
   return (
     <>
@@ -365,9 +357,9 @@ function IssuePanel({ issue, meta, onDeal, onChange, onClose }) {
       <aside className="xbi-panel xbi-scroll" role="dialog" aria-label={`${issue.title} 이슈`}>
         <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="xi-cat">{issue.deal_name ? `${issue.deal_name} · ` : ""}{issueCatName(meta, issue.category)}{issue.status === "done" ? " · 완료" : ""}</div>
+            <div className="xi-cat">{issue.deal_name ? `${issue.deal_name} · ` : ""}{issueCatName(meta, issue.category)}</div>
             <h2>{issue.title}</h2>
-            <div className="muted">{issue.user_name} · {fmtDate(issue.created_at)}</div>
+            <div className="muted"><IssueState issue={issue} /> {issue.user_name} · {fmtDate(issue.created_at)}</div>
           </div>
           <button type="button" className="btn ghost xbi-close" onClick={onClose} aria-label="닫기"><Icon name="close" width={20} /></button>
         </div>
@@ -379,7 +371,7 @@ function IssuePanel({ issue, meta, onDeal, onChange, onClose }) {
         )}
         <section className="xbi-sec"><h5>세부 내용</h5><p className="xbi-text">{issue.body}</p></section>
         {issue.ask && <section className="xbi-sec issue"><h5>경영진께 요청드리는 것</h5><p className="xbi-text">{issue.ask}</p></section>}
-        <section className="xbi-sec fb"><h5>경영진 피드백</h5><IssueFeedback issue={issue} onChange={onChange} large /></section>
+        <section className="xbi-sec fb"><h5>경영진 판단 · 답글 <span className="muted">{issue.feedback.length}건</span></h5><IssueThread issue={issue} onChange={onChange} verdict /></section>
       </aside>
     </>
   );
@@ -431,7 +423,7 @@ function ExecPanel({ deal, meta, issues, onIssue, onClose }) {
           <section className="xbi-sec">
             <h5>이 딜의 경영진 이슈 <span className="muted">{issues.length}건</span></h5>
             <div className="xbi-rel">
-              {issues.map((i) => <button type="button" key={i.id} onClick={() => onIssue(i.id)}><span className="xi-cat">{issueCatName(meta, i.category)}</span><b>{i.title}</b><span className="muted">{i.status === "done" ? "완료" : i.feedback.some((x) => x.kind === "check") ? "챙기겠습니다" : ""}</span></button>)}
+              {issues.map((i) => <button type="button" key={i.id} onClick={() => onIssue(i.id)}><span className="xi-cat">{issueCatName(meta, i.category)}</span><b>{i.title}</b><IssueState issue={i} /></button>)}
             </div>
           </section>
         )}

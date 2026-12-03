@@ -174,13 +174,29 @@ create table if not exists exec_issues (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
--- kind: check("챙기겠습니다" — 한 사람이 한 이슈에 하나, 라우트에서 지우고 다시 넣는다, body 없음) | comment(여러 건). 경영진(users.is_exec)만 쓴다
+-- 이슈의 thread — 시간순으로 쌓인다. kind: go(경영진 판단 "진행") | hold("재검토", body 필수) | comment(경영진 코멘트) | reply(담당자 답글).
+-- 값은 라우트(src/routes/exec.js)에서 확인한다. 예전의 check("챙기겠습니다")는 go 로 옮긴다
 create table if not exists exec_issue_feedback (
   id          serial primary key,
   issue_id    integer not null references exec_issues(id) on delete cascade,
-  kind        text not null check (kind in ('check','comment')),
+  kind        text not null,
   body        text,
   user_id     integer not null references users(id) on delete cascade,
   created_at  timestamptz not null default now()
 );
+alter table exec_issue_feedback drop constraint if exists exec_issue_feedback_kind_check;
+update exec_issue_feedback set kind = 'go' where kind = 'check';
 create index if not exists idx_exec_issue_feedback_issue on exec_issue_feedback(issue_id);
+-- thread 의 글(판단 · 답글)에 붙는 첨부 — kind: file(파일명 · mime · size · data) | link(url). 글이 지워지면 함께 지워진다
+create table if not exists exec_issue_files (
+  id          serial primary key,
+  feedback_id integer not null references exec_issue_feedback(id) on delete cascade,
+  kind        text not null,
+  filename    text,
+  mime        text,
+  size        integer,
+  data        bytea,
+  url         text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists idx_exec_issue_files_feedback on exec_issue_files(feedback_id);

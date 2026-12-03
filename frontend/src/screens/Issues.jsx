@@ -1,6 +1,6 @@
 /* 이슈 보고 — 선정 이후(선정 · 구조화 · 출시) 딜마다, 그 딜의 담당자가 경영진에게 올릴 이슈를 쓰고 관리한다.
    딜 묶음 안에 그 딜의 이슈가 주제(내부업무 · 대관 · 예산 · 계열사 · 인사조직 · 규제)와 함께 놓인다. 같은 일을 딜 상세에서도 할 수 있다.
-   여기서 쓴 이슈가 Executive BI 의 '이슈 · 일정' 뷰에 딜별로 나온다. 경영진의 피드백(챙기겠습니다 · 코멘트)은 여기서는 보기만 한다. */
+   여기서 쓴 이슈가 Executive BI 의 '이슈 · 일정' 뷰에 딜별로 나온다. 경영진의 판단(진행 · 재검토 + 코멘트)은 여기서는 보기만 하고, 담당자는 답글을 단다. */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context.jsx";
@@ -36,7 +36,7 @@ export default function Issues() {
       <div className="page-head">
         <div>
           <h1>이슈 보고</h1>
-          <p className="sub">선정된 딜마다 경영진께 올릴 이슈를 적습니다. 그 딜의 담당자가 쓰고, Executive BI 의 '이슈 · 일정'에 딜별로 나옵니다. 경영진의 피드백이 이슈마다 달립니다.</p>
+          <p className="sub">선정된 딜마다 경영진께 올릴 이슈를 적습니다. 그 딜의 담당자가 쓰고, Executive BI 의 '이슈 · 일정'에 딜별로 나옵니다. 경영진의 판단(진행 · 재검토)과 코멘트가 이슈마다 쌓이고, 담당자는 답글을 답니다.</p>
         </div>
       </div>
 

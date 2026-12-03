@@ -20,6 +20,14 @@ async function req(path, { method = "GET", body, form } = {}) {
   return data;
 }
 
+function threadForm(fields, att) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) if (v) form.append(k, v);
+  for (const f of att?.files || []) form.append("files", f);
+  if (att?.links?.length) form.append("links", JSON.stringify(att.links));
+  return form;
+}
+
 export const api = {
   meta: () => req("/meta"),
   users: () => req("/users"),
@@ -66,8 +74,10 @@ export const api = {
   addIssue: (d) => req("/exec/issues", { method: "POST", body: d }),
   updateIssue: (id, d) => req(`/exec/issues/${id}`, { method: "PUT", body: d }),
   deleteIssue: (id) => req(`/exec/issues/${id}`, { method: "DELETE" }),
-  issueCheck: (id, on) => req(`/exec/issues/${id}/check`, { method: "PUT", body: { on } }),
-  issueComment: (id, body) => req(`/exec/issues/${id}/comments`, { method: "POST", body: { body } }),
+  // thread 의 글 — 첨부(att: { files: File[], links: string[] })가 있을 수 있어 multipart 로 보낸다
+  issueFeedback: (id, verdict, body, att) => req(`/exec/issues/${id}/feedback`, { method: "POST", form: threadForm({ verdict, body }, att) }),
+  issueReply: (id, body, att) => req(`/exec/issues/${id}/replies`, { method: "POST", form: threadForm({ body }, att) }),
+  issueFileUrl: (fid) => `${BASE}/exec/files/${fid}`,
   deleteIssueFeedback: (fid) => req(`/exec/feedback/${fid}`, { method: "DELETE" }),
   setExec: (userId, is_exec) => req(`/exec/users/${userId}`, { method: "PUT", body: { is_exec } }),
 

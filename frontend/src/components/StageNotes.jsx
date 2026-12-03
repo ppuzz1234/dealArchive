@@ -87,8 +87,6 @@ export function StageLog({ deal, stages, onChange }) {
   const [busy, setBusy] = useState(false);
   const [formKey, setFormKey] = useState(0);    // 추가한 뒤 입력란을 비우려고 바꾼다
   const groups = groupByStage(stages, current, notes, true);
-  const flow = stages.filter((s) => !s.off);
-  const at = flow.findIndex((s) => s.id === current);
 
   const save = async (fn, msg) => {
     setBusy(true);
@@ -106,9 +104,6 @@ export function StageLog({ deal, stages, onChange }) {
         <span className="hint">단계별 의사결정·주요 사항 · {notes.length}건</span>
       </div>
       <div className="card-body">
-        <ol className="bi-steps sn-steps" aria-label="진행 단계">
-          {flow.map((s, i) => <li key={s.id} className={at < 0 ? "" : i < at ? "done" : i === at ? "now" : ""}><i />{s.name}</li>)}
-        </ol>
         <p className="sn-hint">지금 단계는 <b>{stages.find((s) => s.id === current)?.name}</b>입니다. 단계는 대시보드2 화면의 딜 세부 패널에서 바꿉니다.</p>
 
         <ol className="sn-list full">
