@@ -2,6 +2,7 @@
    이슈는 딜에 달린다: 선정 이후(선정 · 구조화 · 출시) 딜의 담당자(또는 관리자)가 그 딜을 기준으로 쓴다.
    이슈 보고 화면(screens/Issues.jsx) · 딜 상세(screens/DealDetail.jsx) · Executive BI(screens/ExecBI.jsx)가 같이 쓴다.
    이슈마다 thread 하나: 경영진 판단(진행 · 재검토 + 코멘트)은 Executive BI 에서 경영진(me.is_exec)만, 답글은 그 딜의 담당자만 남긴다(서버도 같은 기준으로 막는다). */
+import DateInput from "./DateInput.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context.jsx";
@@ -74,7 +75,7 @@ export function IssueForm({ issue, deal, onClose, onSaved }) {
       </div>
       <div className="field">
         <label htmlFor="isu-due">기한 · 예정일</label>
-        <input id="isu-due" type="date" value={f.due_on} onChange={set("due_on")} style={{ maxWidth: 200 }} />
+        <DateInput id="isu-due" value={f.due_on} onChange={set("due_on")} style={{ width: 200 }} />
       </div>
     </Modal>
   );
@@ -116,7 +117,7 @@ export function linkParts(url) {
   } catch { return { site: null, host: url, rest: "" }; }
 }
 /* 주소로 다듬기 — 앞에 http(s) 가 없으면 https 를 붙인다. 주소가 아니면 null */
-function toUrl(v) {
+export function toUrl(v) {
   const t = v.trim();
   if (!t) return null;
   try { const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); return u.hostname.includes(".") ? u.href : null; } catch { return null; }
@@ -131,7 +132,7 @@ function FileChip({ name, size, href, onRemove }) {
     </span>
   );
 }
-function LinkChip({ url, onRemove }) {
+export function LinkChip({ url, onRemove }) {
   const l = linkParts(url);
   return (
     <span className="xat link">
@@ -200,7 +201,7 @@ function useAttach() {
   return { att: { files, links }, any: files.length > 0 || links.length > 0, clear, tools, tray };
 }
 
-/* 이슈의 thread — 경영진 판단(진행 · 재검토 + 코멘트)과 담당자 답글이 시간순으로 쌓인다. onChange: 바뀐 뒤 목록을 다시 받게 한다.
+/* 이슈의 thread — 경영진 판단(진행 · 재검토 + 코멘트)과 담당자 글이 시간순으로 쌓인다. 담당자는 글마다 있는 "답글"로 어느 글에 답하는지 골라서 단다(parent_id). onChange: 바뀐 뒤 목록을 다시 받게 한다.
    글마다 파일과 링크를 붙일 수 있다(useAttach · Attachments).
    verdict 를 켠 곳(Executive BI 의 이슈 패널)에서만, 경영진(me.is_exec)에게 판단 입력이 나온다. 다른 화면에서는 판단을 남길 수 없다.
    그 딜의 담당자 · 이슈를 쓴 사람 · 관리자에게는 답글 입력이 나온다. 서버도 같은 기준으로 막는다 */
@@ -210,38 +211,60 @@ export function IssueThread({ issue, onChange, verdict = false }) {
   const canReply = !canVerdict && !!me && (issue.user_id === me.id || issue.deal_owner_id === me.id || !!me.is_admin);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [target, setTarget] = useState(null); // 담당자 쪽 입력이 열린 곳 — null 닫힘 · "new" 새 글 · 글 id(그 글에 답글)
   const body = text.trim();
   const at = useAttach();
   const send = async (fn, msg) => {
     if (busy) return;
     setBusy(true);
-    if (await run(fn, msg)) { setText(""); at.clear(); await onChange?.(); }
+    if (await run(fn, msg)) { setText(""); at.clear(); setTarget(null); await onChange?.(); }
     setBusy(false);
   };
+  const openAt = (t) => { setText(""); at.clear(); setTarget(t); };
   const remove = async (x) => { if (await run(() => api.deleteIssueFeedback(x.id))) await onChange?.(); };
   const list = issue.feedback || [];
+  // 맨 위 글(시간순)마다 그 글에 달린 답글을 바로 아래에 들여쓴다. 어느 글에도 달리지 않은 글은 들여쓰지 않는다
+  const ids = new Set(list.map((x) => x.id));
+  const roots = list.filter((x) => !x.parent_id || !ids.has(x.parent_id));
+  const kids = (id) => list.filter((x) => x.parent_id === id);
+  const word = canVerdict ? "코멘트" : "답글";
+  const replyForm = (parent) => (
+    <form className="xth-reply" onSubmit={(e) => { e.preventDefault(); if (body || at.any) send(() => (canVerdict ? api.issueFeedback(issue.id, null, body, at.att, parent?.id) : api.issueReply(issue.id, body, at.att, parent?.id))); }}>
+      {parent && <div className="xth-to"><b>{parent.user_name}</b>님 글에 {word}</div>}
+      {at.tray}
+      <div className="xfb-form">
+        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder={parent ? `${word} 내용` : "새 글 내용"} aria-label={parent ? word : "새 글"} />
+        {at.tools}
+        <button type="button" className="btn ghost" onClick={() => openAt(null)}>취소</button>
+        <button type="submit" className="btn dark" disabled={(!body && !at.any) || busy}>{parent ? word : "등록"}</button>
+      </div>
+    </form>
+  );
+  const entry = (x, child) => (
+    <li key={x.id} className={`${x.kind} ${child ? "child" : ""}`}>
+      <Avatar name={x.user_name} />
+      <div>
+        <div className="by">
+          <b>{x.user_name}</b><span className="role">{x.kind === "reply" ? "담당" : "경영진"}</span>
+          {VERDICT_NAMES[x.kind] && <span className={`xst ${x.kind}`}>{VERDICT_NAMES[x.kind]}</span>}
+          <span>{fmtAgo(x.created_at)}</span>
+          {canReply && !child && target !== x.id && <button type="button" className="xth-replybtn" onClick={() => openAt(x.id)}>답글</button>}
+          {canVerdict && x.kind === "reply" && target !== (x.parent_id || x.id) && <button type="button" className="xth-replybtn" onClick={() => openAt(x.parent_id || x.id)}>코멘트</button>}
+        </div>
+        {x.body && <p>{x.body}</p>}
+        <Attachments items={x.attachments} />
+      </div>
+      {me && (x.user_id === me.id || me.is_admin) && <button type="button" className="btn ghost sm" onClick={() => remove(x)} aria-label="지우기" title="지우기"><Icon name="trash" width={15} /></button>}
+    </li>
+  );
   return (
     <div className="xth">
-      {list.length === 0 ? <p className="bi-note" style={{ margin: 0 }}>아직 경영진 판단이 없습니다</p> : (
+      {list.length === 0 ? <p className="bi-note" style={{ margin: 0 }}>아직 남긴 글이 없습니다</p> : (
         <ol className="xth-list">
-          {list.map((x) => (
-            <li key={x.id} className={x.kind}>
-              <Avatar name={x.user_name} />
-              <div>
-                <div className="by">
-                  <b>{x.user_name}</b><span className="role">{x.kind === "reply" ? "담당" : "경영진"}</span>
-                  {VERDICT_NAMES[x.kind] && <span className={`xst ${x.kind}`}>{VERDICT_NAMES[x.kind]}</span>}
-                  <span>{fmtAgo(x.created_at)}</span>
-                </div>
-                {x.body && <p>{x.body}</p>}
-                <Attachments items={x.attachments} />
-              </div>
-              {me && (x.user_id === me.id || me.is_admin) && <button type="button" className="btn ghost sm" onClick={() => remove(x)} aria-label="지우기" title="지우기"><Icon name="trash" width={15} /></button>}
-            </li>
-          ))}
+          {roots.map((r) => [entry(r, false), ...kids(r.id).map((k) => entry(k, true)), (canReply || canVerdict) && target === r.id ? <li key={`f${r.id}`} className="child form">{replyForm(r)}</li> : null])}
         </ol>
       )}
-      {canVerdict && (
+      {canVerdict && target === null && (
         <div className="xth-compose">
           <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="코멘트 — 재검토는 사유를 적어 주세요" aria-label="코멘트" />
           {at.tray}
@@ -253,16 +276,8 @@ export function IssueThread({ issue, onChange, verdict = false }) {
           </div>
         </div>
       )}
-      {canReply && (
-        <form className="xth-reply" onSubmit={(e) => { e.preventDefault(); if (body || at.any) send(() => api.issueReply(issue.id, body, at.att)); }}>
-          {at.tray}
-          <div className="xfb-form">
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="답글 남기기" aria-label="답글" />
-            {at.tools}
-            <button type="submit" className="btn dark" disabled={(!body && !at.any) || busy}>답글</button>
-          </div>
-        </form>
-      )}
+      {canReply && target === "new" && <div className="xth-new">{replyForm(null)}</div>}
+      {canReply && target === null && <div className="xth-new"><button type="button" className="btn sm" onClick={() => openAt("new")}>+ 새 글 남기기</button><span className="muted">특정 글에 답하려면 그 글의 "답글"을 누르세요</span></div>}
     </div>
   );
 }
@@ -292,7 +307,7 @@ export function IssueItem({ issue: i, onChange, onEdit }) {
       <p className="isu-body">{i.body}</p>
       {i.ask && <div className="isu-ask"><b>요청</b><p>{i.ask}</p></div>}
       <div className="isu-meta">{i.user_name} · {fmtDate(i.created_at)}</div>
-      <div className="isu-fb"><h6>경영진 판단 · 답글</h6><IssueThread issue={i} onChange={onChange} /></div>
+      <div className="isu-fb"><h6>Thread</h6><IssueThread issue={i} onChange={onChange} /></div>
     </article>
   );
 }

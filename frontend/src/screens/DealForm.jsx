@@ -328,7 +328,6 @@ function DealFormBody() {
                 </Select>
               </Field>
               <Field label="비히클"><input value={f.vehicle} onChange={set("vehicle")} placeholder="예) 사모 재간접 (FoFs), ETF, 일반사모 투자신탁" /></Field>
-              <Field label="소싱 모델"><input value={f.sourcing_model} onChange={set("sourcing_model")} placeholder="예) 잡화점, Original" /></Field>
               <Field label="태그" help="쉼표로 구분"><input value={f.tags} onChange={set("tags")} placeholder="예) 에버그린, 월분배" /></Field>
             </div>
           </section>

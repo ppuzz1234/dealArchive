@@ -1,4 +1,5 @@
 /* 글로벌 딜 피드 — 해외 딜·대체투자·금융 사례를 담당자가 직접 스크랩해 공유 (자동 수집은 추후) */
+import DateInput from "../components/DateInput.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context.jsx";
@@ -90,7 +91,7 @@ export default function Feed() {
           <F label="링크"><input type="url" value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })} placeholder="https://" /></F>
           <div className="grid g-2" style={{ gap: 12 }}>
             <F label="출처"><input value={edit.source} onChange={(e) => setEdit({ ...edit, source: e.target.value })} placeholder="예) Bloomberg, FT, PEI" /></F>
-            <F label="발표일"><input type="date" value={edit.published_on} onChange={(e) => setEdit({ ...edit, published_on: e.target.value })} /></F>
+            <F label="발표일"><DateInput value={edit.published_on} onChange={(e) => setEdit({ ...edit, published_on: e.target.value })} aria-label="발표일" /></F>
             <F label="지역"><Select value={edit.region} onChange={(e) => setEdit({ ...edit, region: e.target.value })}><option value="">선택</option>{meta.regions.map((r) => <option key={r}>{r}</option>)}</Select></F>
             <F label="분류"><Select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}><option value="">선택</option>{meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></F>
           </div>

@@ -8,15 +8,17 @@
    딜을 누르면 딜 요약 패널이 열린다(진척 · 검토 필요 사항 · 리스크 · 이 딜의 경영진 이슈).
    프레임 고정: 바깥은 touch-action none(브라우저가 끌거나 확대하지 않음), 안쪽 스크롤 영역(.xbi-scroll · 리본)만 pan-y.
    그래서 세로로 밀면 그 영역이 움직이고, 가로로 밀면 이 화면이 받아 뷰를 넘긴다. */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router-dom";
+import { useLocation, Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { ATTRACT_IDS, EASE_IDS, SCHEDULE_KINDS, avg, catName, consensus, ddayOf, fmtDate, fmtDday, fmtMD, groupScore, scoreOf, stageOf } from "../lib.js";
+import { ATTRACT_IDS, EASE_IDS, SCHEDULE_KINDS, avg, catName, consensus, ddayOf, fmtDate, fmtDday, fmtMD, groupScore, routeText, scoreOf, stageOf } from "../lib.js";
+import { DealDiffs } from "../components/Diffs.jsx";
+import { InternalOpinions, PartnerOpinions } from "../components/Opinions.jsx";
 import { ISSUE_STAGES, IssueState, IssueThread, dueText, issueCatName, issueState, needsExec } from "../components/Issues.jsx";
 import NeedsFlow from "../components/NeedsFlow.jsx";
-import { StageNoteList } from "../components/StageNotes.jsx";
+import { Radar } from "../components/charts.jsx";
 import { UserPicker } from "../components/Shell.jsx";
 import { load, peek } from "../dealCache.js";
 import Select from "../components/Select.jsx";
@@ -25,7 +27,6 @@ import { Drilldown, PriorityMatrix, stageVar } from "./BI.jsx";
 
 const VIEWS = ["진척 현황", "우선순위 · 분류", "이슈 · 일정"];
 const FILTER_KEYS = ["cat", "stage", "owner", "region"];
-const TOPICS = [["issue", "검토 필요 사항", "next_action"], ["risk", "리스크", "risks"]];
 const fx = (v, n = 1) => (v == null ? "-" : v.toFixed(n));
 const typing = (t) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !!t.closest('[role="listbox"], [role="menu"]'));
 
@@ -37,9 +38,54 @@ export default function ExecBI() {
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const [dealId, setDealId] = useState(null);
   const [issueId, setIssueId] = useState(null);
-  const openDeal = (id) => { setIssueId(null); setDealId(id); };
-  const openIssue = (id) => { setDealId(null); setIssueId(id); };
-  const closePanel = () => { setDealId(null); setIssueId(null); };
+  const [backDeal, setBackDeal] = useState(null); // 딜 시트에서 이슈로 넘어왔을 때 돌아갈 딜
+  const [dir, setDir] = useState(0);              // 딜 시트에서 옆 딜로 넘긴 방향(1 다음 · -1 이전 · 0 새로 엶) — 내용이 그쪽에서 밀려 들어온다
+  const openDeal = (id) => { setDir(0); setIssueId(null); setBackDeal(null); setDealId(id); };
+  /* 딜 시트가 떠 있을 때 같은 단계의 옆 딜로 넘기기(← → 키 · 시트 여백 좌우 쓸기 · 머리의 ‹ ›). 끝에서는 움직이지 않는다 */
+  const sibs = useRef({ ids: [], i: -1 });
+  sibs.current = { ids: [], i: -1 };
+  const stepDeal = (d) => {
+    const { ids, i } = sibs.current, id = ids[i + d];
+    if (i < 0 || id == null) return false;
+    setDir(d); setDealId(id);
+    return true;
+  };
+  const stepRef = useRef(stepDeal);
+  stepRef.current = stepDeal;
+  const openIssue = (id, fromDeal = null) => { setDealId(null); setBackDeal(fromDeal); setIssueId(id); };
+  const closePanel = () => { setDealId(null); setIssueId(null); setBackDeal(null); };
+  const sheetClose = useRef(null);   // 떠 있는 시트를 미끄러뜨려 닫는 함수(Esc 에서 쓴다)
+  const wasOpen = useRef(false);     // 직전에 시트가 떠 있었는지 — 내용만 바뀔 때는 다시 올라오지 않게
+  useEffect(() => { wasOpen.current = dealId != null || issueId != null; });
+  /* 뒤로 가기 — 마우스의 뒤로 단추(브라우저 뒤로) · 키보드 Backspace.
+     딜 시트에서 넘어온 보고 안건 화면이면 그 딜 시트로 돌아가고, 그 밖의 시트는 닫는다.
+     브라우저 뒤로가 화면을 떠나지 않게, 시트가 열린 깊이(0 닫힘 · 1 시트 · 2 딜에서 넘어온 안건)만큼 방문 기록을 쌓아 둔다 */
+  const loc = useLocation();
+  const sheetState = useRef({});
+  sheetState.current = { open: dealId != null || issueId != null, back: issueId != null ? backDeal : null };
+  const goBack = () => {
+    const { open, back } = sheetState.current;
+    if (!open) return;
+    if (back != null) openDeal(back);
+    else if (sheetClose.current) sheetClose.current(); else closePanel();
+  };
+  const depth = issueId != null && backDeal != null ? 2 : dealId != null || issueId != null ? 1 : 0;
+  const pushed = useRef(0), skipPop = useRef(0);
+  useEffect(() => {
+    if (depth > pushed.current) { for (let k = pushed.current + 1; k <= depth; k++) nav(loc.pathname + loc.search, { state: { xsheet: k } }); }
+    else if (depth < pushed.current) { skipPop.current += 1; nav(depth - pushed.current); } // 화면에서 닫았으면 쌓아 둔 기록도 걷는다
+    pushed.current = depth;
+  }, [depth]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const h = () => {
+      if (skipPop.current > 0) { skipPop.current -= 1; return; }
+      if (pushed.current === 0) return;
+      pushed.current -= 1; // 브라우저가 이미 한 칸 돌아갔다
+      goBack();
+    };
+    window.addEventListener("popstate", h);
+    return () => window.removeEventListener("popstate", h);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 경영진 이슈 — 전체를 한 번에 받는다(피드백 포함). 피드백을 남기거나 지운 뒤 다시 받는다
   const [issues, setIssues] = useState([]);
@@ -75,15 +121,22 @@ export default function ExecBI() {
   }, [meta, deals, f]);
 
   const pager = usePager(VIEWS.length, v, setV, dealId != null || issueId != null);
-  // 키 — ← → 로 뷰 넘기기, Esc 로 패널 닫기
+  // 키 — ← → 로 뷰 넘기기(딜 시트가 떠 있으면 같은 단계의 옆 딜로), Esc 로 시트 닫기, Backspace 로 뒤로(안건 → 딜 시트, 그 밖에는 닫기)
   const keyState = useRef({});
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
   keyState.current = { v, open: dealId != null || issueId != null };
   useEffect(() => {
     const h = (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
       const { v: cur, open } = keyState.current;
-      if (e.key === "Escape" && open && !document.querySelector(".modal-back")) { setDealId(null); setIssueId(null); return; }
-      if (open || typing(e.target)) return;
+      if (e.key === "Escape" && open && !document.querySelector(".modal-back")) { if (sheetClose.current) sheetClose.current(); else closePanel(); return; }
+      if (e.key === "Backspace" && open && !typing(e.target) && !document.querySelector(".modal-back")) { e.preventDefault(); goBackRef.current(); return; }
+      if (typing(e.target)) return;
+      if (open) { // 딜 시트: ← → 로 같은 단계의 옆 딜
+        if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !document.querySelector(".modal-back") && stepRef.current(e.key === "ArrowRight" ? 1 : -1)) e.preventDefault();
+        return;
+      }
       if (e.key === "ArrowRight" && cur < VIEWS.length - 1) { e.preventDefault(); setV(cur + 1); }
       if (e.key === "ArrowLeft" && cur > 0) { e.preventDefault(); setV(cur - 1); }
     };
@@ -100,6 +153,10 @@ export default function ExecBI() {
     const active = FILTER_KEYS.filter((k) => f[k]);
     const deal = dealId != null ? all.find((d) => d.id === dealId) : null;
     const issue = issueId != null ? issues.find((i) => i.id === issueId) : null;
+    // 같은 단계의 딜 — 필터가 걸려 있고 이 딜이 그 안에 있으면 필터된 목록 안에서만 넘긴다
+    const pool = deal ? (list.some((d) => d.id === deal.id) ? list : all).filter((d) => d._stage === deal._stage) : [];
+    const at = deal ? pool.findIndex((d) => d.id === deal.id) : -1;
+    sibs.current = { ids: pool.map((d) => d.id), i: at };
     const next = Object.keys(SCHEDULE_KINDS).map((kind) => (schedule || []).find((e) => e.kind === kind && ddayOf(e.date) >= 0)).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
     body = (
       <>
@@ -182,8 +239,8 @@ export default function ExecBI() {
         </div>
 
         <div className="xbi-dots" aria-hidden="true">{VIEWS.map((n, i) => <i key={n} className={v === i ? "on" : ""} />)}</div>
-        {deal && <ExecPanel deal={deal} meta={meta} issues={issues.filter((i) => i.deal_id === deal.id)} onIssue={openIssue} onClose={closePanel} />}
-        {issue && <IssuePanel issue={issue} meta={meta} onDeal={all.some((d) => d.id === issue.deal_id) ? openDeal : null} onChange={reloadIssues} onClose={closePanel} />}
+        {deal && <ExecPanel deal={deal} meta={meta} issues={issues.filter((i) => i.deal_id === deal.id)} onIssue={(id) => openIssue(id, deal.id)} pos={{ i: at, n: pool.length }} dir={dir} onStep={stepDeal} onClose={closePanel} closeRef={sheetClose} instant={wasOpen.current} />}
+        {issue && <IssuePanel issue={issue} meta={meta} onDeal={all.some((d) => d.id === issue.deal_id) ? openDeal : null} onBack={backDeal != null && all.some((d) => d.id === backDeal) ? () => openDeal(backDeal) : null} onChange={reloadIssues} onClose={closePanel} closeRef={sheetClose} instant={wasOpen.current} />}
       </>
     );
   }
@@ -271,26 +328,11 @@ function IssueView({ issues, all, meta, schedule, onIssue, onDeal }) {
     })
     .filter((t) => t.rows.length || !narrowed)
     .sort((a, b) => b.wait - a.wait || b.rows.length - a.rows.length || (STAGE_RANK[b.d._stage] || 0) - (STAGE_RANK[a.d._stage] || 0));
-  // 다가오는 일정 — 전체 일정(딜소싱 마감 · 심사일)과 진행 중인 이슈의 기한을 한 줄로 세운다
-  const upcoming = [
-    ...(schedule || []).filter((e) => ddayOf(e.date) >= 0).map((e) => ({ key: `s${e.id ?? e.kind + e.date}`, date: e.date, title: SCHEDULE_KINDS[e.kind] || e.kind, note: e.note })),
-    ...open.filter((i) => i.due_on && ddayOf(i.due_on) >= 0).map((i) => ({ key: `i${i.id}`, date: i.due_on, title: i.title, note: i.deal_name, issue: i.id })),
-  ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
   const count = (st) => open.filter((i) => issueState(i) === st).length;
   const SCOPES = [["open", "진행 중"], ["wait", "판단 필요"], ["done", "완료"]];
   return (
     <>
       <div className="xbi-side">
-        <section className="card xbi-card">
-          <div className="card-head"><h3>다가오는 일정</h3></div>
-          <div className="card-body xbi-sched">
-            {upcoming.length === 0 ? <p className="bi-note">정해진 일정이 없습니다</p> : upcoming.map((e) => {
-              const n = ddayOf(e.date);
-              const body = <><b className="dd">{fmtDday(n)}</b><div><b>{e.title}</b><span>{fmtMD(e.date)}{e.note ? ` · ${e.note}` : ""}</span></div></>;
-              return e.issue ? <button type="button" key={e.key} className={n <= 1 ? "hot" : ""} onClick={() => onIssue(e.issue)}>{body}</button> : <div key={e.key} className={n <= 1 ? "hot" : ""}>{body}</div>;
-            })}
-          </div>
-        </section>
         <section className="card xbi-card grow">
           <div className="card-head"><h3>주제별</h3><span className="hint">{SCOPES.find(([id]) => id === scope)[1]} {scoped.length}건</span></div>
           <div className="card-body xbi-scroll xbi-cats">
@@ -349,36 +391,128 @@ function IssueView({ issues, all, meta, schedule, onIssue, onDeal }) {
   );
 }
 
-/* ---------- 이슈 패널 — 전체 내용과 thread(경영진 판단 · 담당자 답글). 경영진의 판단 입력은 이 패널에만 있다 ---------- */
-function IssuePanel({ issue, meta, onDeal, onChange, onClose }) {
+/* ---------- 아래에서 올라오는 시트 — 딜 요약 · 이슈 내용을 가로로 펼쳐 보인다 ----------
+   높이: 진척 현황 뷰의 '전체 사업 · 단계별 건수' 타일 바로 아래까지 올라온다(그 타일은 가리지 않는다).
+   닫기: 머리 부분을 아래로 쓸어내리기 · 시트 바깥을 누르기 · ✕ · Esc. 올라올 때와 내려갈 때 모두 미끄러진다.
+   instant: 이미 시트가 떠 있는 상태에서 내용만 바뀔 때(딜 ↔ 이슈)는 다시 올라오지 않는다 */
+function Sheet({ label, head, children, onClose, closeRef, instant, className = "" }) {
+  const el = useRef(null), back = useRef(null), drag = useRef(null), gone = useRef(false);
+  const [top, setTop] = useState(null);
+  // 올라오는 애니메이션을 쓸지는 처음 뜰 때 한 번만 정한다 — 떠 있는 동안 instant 가 바뀌어 애니메이션이 중간에 끊기지 않게
+  const [still] = useState(!!instant);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const root = el.current?.closest(".xbi"), tile = root?.querySelector(".xbi-v1 .bi-top");
+      if (!root || !tile) return;
+      const y = tile.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 10;
+      setTop(Math.max(120, Math.min(y, root.clientHeight - 320))); // 화면이 낮아도 시트가 320px 은 되게
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  const slideOut = () => {
+    if (gone.current) return;
+    gone.current = true;
+    const node = el.current;
+    if (node) { node.style.animation = "none"; node.style.transition = "transform 0.34s cubic-bezier(0.4, 0, 0.8, 0.4)"; node.style.transform = "translate3d(0, 100%, 0)"; }
+    back.current?.classList.add("out");
+    setTimeout(onClose, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 330);
+  };
+  useEffect(() => { if (closeRef) closeRef.current = slideOut; return () => { if (closeRef) closeRef.current = null; }; });
+  // 머리 부분을 아래로 쓸어내리면 손가락을 따라 내려가고, 110px 넘게 또는 빠르게 내리면 닫힌다
+  const move = (dy) => { el.current.style.transform = `translate3d(0, ${dy}px, 0)`; if (back.current) back.current.style.opacity = String(Math.max(0.25, 1 - dy / 500)); };
+  const finish = (commit) => {
+    const d = drag.current; drag.current = null;
+    if (!d?.on) return;
+    const node = el.current;
+    const fast = d.dy / Math.max(1, d.t1 - d.t0) > 0.6 && d.dy > 40;
+    if (commit && (d.dy > 110 || fast)) { if (back.current) back.current.style.opacity = ""; slideOut(); return; }
+    node.style.transition = "transform 0.36s cubic-bezier(0.32, 0.72, 0, 1)"; node.style.transform = "";
+    if (back.current) back.current.style.opacity = "";
+  };
+  const grab = {
+    onPointerDown: (e) => { if (!e.isPrimary || gone.current || e.target.closest("button, a, input, textarea")) return; drag.current = { id: e.pointerId, y: e.clientY, dy: 0, t0: e.timeStamp, t1: e.timeStamp, on: false }; },
+    onPointerMove: (e) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      const dy = e.clientY - d.y;
+      if (!d.on) { if (dy < 8) return; d.on = true; el.current.style.animation = "none"; el.current.style.transition = "none"; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 이미 끝난 포인터 */ } }
+      d.dy = Math.max(0, dy); d.t1 = e.timeStamp;
+      move(d.dy);
+    },
+    onPointerUp: () => finish(true),
+    onPointerCancel: () => finish(false),
+  };
   return (
     <>
-      <div className="xbi-back" onClick={onClose} />
-      <aside className="xbi-panel xbi-scroll" role="dialog" aria-label={`${issue.title} 이슈`}>
-        <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="xi-cat">{issue.deal_name ? `${issue.deal_name} · ` : ""}{issueCatName(meta, issue.category)}</div>
-            <h2>{issue.title}</h2>
-            <div className="muted"><IssueState issue={issue} /> {issue.user_name} · {fmtDate(issue.created_at)}</div>
-          </div>
-          <button type="button" className="btn ghost xbi-close" onClick={onClose} aria-label="닫기"><Icon name="close" width={20} /></button>
+      <div className={`xbi-back ${still ? "instant" : ""}`} ref={back} onClick={slideOut} />
+      <aside ref={el} className={`xbi-sheet ${still ? "instant" : ""} ${className}`} role="dialog" aria-label={label} style={top == null ? undefined : { top }}>
+        <div className="xsh-head" {...grab}>
+          <i className="xsh-grab" aria-hidden="true" />
+          {head}
+          <button type="button" className="btn ghost xbi-close" onClick={slideOut} aria-label="닫기"><Icon name="close" width={20} /></button>
         </div>
-        {(issue.due_on || issue.deal_id) && (
-          <div className="xbi-facts">
-            {issue.due_on && <div><span>기한 · 예정일</span><b>{dueText(issue.due_on)}</b></div>}
-            {issue.deal_id && <div className="wide"><span>관련 딜</span>{onDeal ? <button type="button" className="xi-link" onClick={() => onDeal(issue.deal_id)}>{issue.deal_name} →</button> : <b>{issue.deal_name}</b>}</div>}
-          </div>
-        )}
-        <section className="xbi-sec"><h5>세부 내용</h5><p className="xbi-text">{issue.body}</p></section>
-        {issue.ask && <section className="xbi-sec issue"><h5>경영진께 요청드리는 것</h5><p className="xbi-text">{issue.ask}</p></section>}
-        <section className="xbi-sec fb"><h5>경영진 판단 · 답글 <span className="muted">{issue.feedback.length}건</span></h5><IssueThread issue={issue} onChange={onChange} verdict /></section>
+        {children}
       </aside>
     </>
   );
 }
 
-/* ---------- 딜 요약 패널 — 경영진용: 진척 · 주요 이슈 · 리스크 · 최근 기록, 그리고 피드백 ---------- */
-function ExecPanel({ deal, meta, issues, onIssue, onClose }) {
+/* ---------- 이슈 시트 — 왼쪽: 세부 내용 · 요청 / 오른쪽: thread(경영진 판단 · 담당자 답글). 경영진의 판단 입력은 여기에만 있다 ---------- */
+function IssuePanel({ issue, meta, onDeal, onBack, onChange, ...sheet }) {
+  const head = (
+    <>
+      {onBack && <button type="button" className="btn ghost xsh-backbtn" onClick={onBack} aria-label="딜 요약으로 돌아가기" title="딜 요약으로 돌아가기"><Icon name="back" width={20} /></button>}
+      <div className="xsh-title">
+        <div className="xi-cat">{issue.deal_name ? `${issue.deal_name} · ` : ""}{issueCatName(meta, issue.category)}</div>
+        <h2>{issue.title}</h2>
+      </div>
+      <div className="xsh-meta">
+        <IssueState issue={issue} />
+        <span className="muted">{issue.user_name} · {fmtDate(issue.created_at)}</span>
+      </div>
+      <div className="xsh-facts">
+        {issue.due_on && <div><span>기한 · 예정일</span><b>{dueText(issue.due_on)}</b></div>}
+        {issue.deal_id && <div><span>관련 딜</span>{onDeal ? <button type="button" className="xi-link" onClick={() => onDeal(issue.deal_id)}>{issue.deal_name} →</button> : <b>{issue.deal_name}</b>}</div>}
+      </div>
+    </>
+  );
+  return (
+    <Sheet label={`${issue.title} 이슈`} head={head} className="issue" {...sheet}>
+      <div className="xsh-body two">
+        <div className="xsh-col xbi-scroll">
+          <section className="xbi-sec"><h5>세부 내용</h5><p className="xbi-text">{issue.body}</p></section>
+          {issue.ask && <section className="xbi-sec issue"><h5>경영진께 요청드리는 것</h5><p className="xbi-text">{issue.ask}</p></section>}
+        </div>
+        <div className="xsh-col thread">
+          <h5 className="xsh-h">Thread <span className="muted">{issue.feedback.length}건</span></h5>
+          <IssueThread issue={issue} onChange={onChange} verdict />
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ---------- 딜 요약 시트 ----------
+   머리: 이름 | 단계별 진행(단계마다 최근 기록 2건까지) | 딜 상세 열기
+   세 칸: 6대 지표 맵 · 딜 주요 사항 | 차별성 · 경영진 보고 안건(타일) | 담당자 노트(내부 · 외부 파트너) */
+const ymdDots = (x) => (x || "").replaceAll("-", ".");
+function ExecPanel({ deal, meta, issues, onIssue, pos, dir, onStep, ...sheet }) {
+  // 시트 여백을 좌우로 쓸면 같은 단계의 옆 딜로 — 단추·링크 위에서 시작한 것과, 마우스로 글자를 긁어 선택한 것은 빼고
+  const sw = useRef(null);
+  const swipe = {
+    onPointerDown: (e) => { sw.current = !e.isPrimary || e.target.closest("button, a, input, textarea, select") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse" }; },
+    onPointerUp: (e) => {
+      const s = sw.current; sw.current = null;
+      if (!s || s.id !== e.pointerId) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (s.mouse && String(window.getSelection?.() || "").trim()) return;
+      onStep(dx < 0 ? 1 : -1);
+    },
+    onPointerCancel: () => { sw.current = null; },
+  };
   const stages = meta.stages;
   const path = stages.filter((s) => !s.off);
   const at = path.findIndex((s) => s.id === deal._stage);
@@ -389,54 +523,97 @@ function ExecPanel({ deal, meta, issues, onIssue, onClose }) {
     load("notes", deal.id, { fresh: true }).then((l) => live && setNotes(l)).catch(() => live && setNotes((x) => x || false));
     return () => { live = false; };
   }, [deal.id]);
-  const facts = [["종합 점수", `${fx(deal._score, 2)} / 5`], ["합의 등급", <><Grade g={consensus(deal)} /> <span className="muted">{deal.vote_count}표</span></>], ["기대수익률", deal.target_return], ["투자기간", deal.horizon]].filter(([, x]) => x);
-  return (
+  // 내부 심사 의견 — 딜 상세 응답의 투표 목록(가려진 담당자 등급은 서버가 뺀다)
+  const [votes, setVotes] = useState(() => peek("deal", deal.id)?.votes ?? null);
+  useEffect(() => {
+    let live = true;
+    setVotes(peek("deal", deal.id)?.votes ?? null);
+    load("deal", deal.id, { fresh: true }).then((d) => live && setVotes(d.votes || [])).catch(() => live && setVotes((x) => x || false));
+    return () => { live = false; };
+  }, [deal.id]);
+  const info = [["지역", deal.region], ["비히클", deal.vehicle], ["추진 방식", routeText(meta, deal)], ["기대수익률", deal.target_return], ["투자기간", deal.horizon], ["유동성 · 환매", deal.liquidity_terms], ["최소 투자금액", deal.min_ticket]].filter(([, x]) => x);
+  const waiting = issues.filter(needsExec).length;
+  const byStage = (id) => (Array.isArray(notes) ? notes.filter((n) => n.stage === id).sort((a, b) => (b.kind === "decision") - (a.kind === "decision") || (b.noted_on || "").localeCompare(a.noted_on || "")) : []);
+  const head = (
     <>
-      <div className="xbi-back" onClick={onClose} />
-      <aside className="xbi-panel xbi-scroll" role="dialog" aria-label={`${deal.name} 요약`}>
-        <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="muted">{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)}</div>
-            <h2>{deal.name}</h2>
-            <div className="muted">담당 {deal._owner}</div>
+      <div className="xsh-title">
+        <div className="muted">{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)} · 담당 {deal._owner}</div>
+        <h2>{deal.name}</h2>
+        {at < 0 && <p className="bi-note">현재 <b>{stages.find((s) => s.id === deal._stage)?.name}</b> 상태입니다.</p>}
+        {pos.n > 1 && (
+          <div className="xsh-nav" aria-label="같은 단계의 딜 넘기기">
+            <button type="button" onClick={() => onStep(-1)} disabled={pos.i <= 0} aria-label="이전 딜" title="이전 딜 (←)">‹</button>
+            <span><b>{stages.find((s) => s.id === deal._stage)?.name}</b> {pos.i + 1} / {pos.n}</span>
+            <button type="button" onClick={() => onStep(1)} disabled={pos.i >= pos.n - 1} aria-label="다음 딜" title="다음 딜 (→)">›</button>
           </div>
-          <button type="button" className="btn ghost xbi-close" onClick={onClose} aria-label="닫기"><Icon name="close" width={20} /></button>
-        </div>
-
-        <div>
-          <ol className="bi-steps">
-            {path.map((s, i) => <li key={s.id} className={at < 0 ? "" : i < at ? "done" : i === at ? "now" : ""}><i />{s.name}</li>)}
-          </ol>
-          {at < 0 && <p className="bi-note">현재 <b>{stages.find((s) => s.id === deal._stage)?.name}</b> 상태입니다.</p>}
-        </div>
-
-        <div className="xbi-facts">{facts.map(([k, x]) => <div key={k}><span>{k}</span><b>{x}</b></div>)}</div>
-
-        {TOPICS.map(([topic, label, key]) => (
-          <section key={topic} className={`xbi-sec ${topic}`}>
-            <h5>{label}</h5>
-            {deal[key] ? <p className="xbi-text">{deal[key]}</p> : <p className="bi-note">등록된 내용이 없습니다</p>}
-          </section>
-        ))}
-
-        {issues.length > 0 && (
-          <section className="xbi-sec">
-            <h5>이 딜의 경영진 이슈 <span className="muted">{issues.length}건</span></h5>
-            <div className="xbi-rel">
-              {issues.map((i) => <button type="button" key={i.id} onClick={() => onIssue(i.id)}><span className="xi-cat">{issueCatName(meta, i.category)}</span><b>{i.title}</b><IssueState issue={i} /></button>)}
-            </div>
-          </section>
         )}
-
-        <section className="xbi-sec">
-          <h5>단계별 주요 사항 {Array.isArray(notes) && <span className="muted">{notes.length}건</span>}</h5>
-          {Array.isArray(notes) ? (notes.length ? <StageNoteList stages={stages} current={deal._stage} notes={notes} limit={2} /> : <p className="bi-note">아직 기록이 없습니다</p>)
-            : <p className="bi-note">{notes === false ? "기록을 불러오지 못했습니다." : "불러오는 중…"}</p>}
-        </section>
-
-        {deal.summary && <section className="xbi-sec"><h5>상품 설명</h5><p className="xbi-text clamp">{deal.summary}</p></section>}
-        <Link to={`/deals/${deal.id}`} className="btn" style={{ alignSelf: "flex-start" }}>딜 상세 열기 →</Link>
-      </aside>
+      </div>
+      <ol className="xsh-track" aria-label="단계별 진행">
+        {path.map((s, i) => {
+          const list = byStage(s.id), state = at < 0 ? "" : i < at ? "done" : i === at ? "now" : "";
+          return (
+            <li key={s.id} className={state}>
+              <div className="st"><i /><b>{s.name}</b>{state === "now" && <span>지금</span>}</div>
+              {list.slice(0, 2).map((n) => <p key={n.id} className={n.kind}><time>{ymdDots(n.noted_on).slice(5)}</time>{n.kind === "decision" && <em>의사결정</em>}{n.body}</p>)}
+              {list.length > 2 && <p className="more">외 {list.length - 2}건</p>}
+              {list.length === 0 && state && <p className="more">{notes == null ? "…" : "기록 없음"}</p>}
+            </li>
+          );
+        })}
+      </ol>
+      <Link to={`/deals/${deal.id}`} className="btn">딜 상세 열기 →</Link>
     </>
+  );
+  return (
+    <Sheet label={`${deal.name} 요약`} head={head} className="deal" {...sheet}>
+      <div key={deal.id} className={`xsh-body three ${dir > 0 ? "to-next" : dir < 0 ? "to-prev" : ""}`} {...swipe}>
+        <div className="xsh-col xbi-scroll lead">
+          <div className="xsh-radar"><Radar metrics={meta.metrics} series={[{ name: deal.name, values: deal.metrics, color: "var(--s1)" }]} size={300} spread /></div>
+          <section className="xbi-sec xsh-key">
+            <h5>딜 주요 사항</h5>
+            {deal.summary ? <p className="xbi-text">{deal.summary}</p> : <p className="bi-note">등록된 설명이 없습니다</p>}
+            {deal.structure && <p className="xbi-text sub"><b>구조 · 수익원</b>{deal.structure}</p>}
+            {info.length > 0 && <dl className="xsh-terms">{info.map(([k, x]) => <div key={k}><dt>{k}</dt><dd title={x}>{x}</dd></div>)}</dl>}
+          </section>
+        </div>
+        <div className="xsh-col xbi-scroll">
+          <section className="xbi-sec">
+            <h5 className="xsh-big">차별성 <span>이 딜이 다른 상품과 다른 점 · 담당자 입력</span></h5>
+            <DealDiffs deal={deal} readOnly />
+          </section>
+          <section className="xbi-sec">
+            <h5 className="xsh-big">경영진 보고 안건 <span>{issues.length}건{waiting ? ` · 판단 필요 ${waiting}` : ""}</span></h5>
+            {issues.length ? (
+              <div className="xsh-tiles">
+                {issues.map((i) => {
+                  const st = issueState(i), n = i.due_on && i.status !== "done" ? ddayOf(i.due_on) : null;
+                  const last = [...i.feedback].reverse().find((x) => x.body);
+                  return (
+                    <button type="button" key={i.id} className={`xsh-tile ${st}`} onClick={() => onIssue(i.id)}>
+                      <span className="top"><span className="xd-cat">{issueCatName(meta, i.category)}</span>{n != null && <span className={`xd-due ${n <= 1 ? "hot" : ""}`}>{fmtDday(n)}</span>}<IssueState issue={i} state={st} /></span>
+                      <b>{i.title}</b>
+                      <span className="body">{i.body}</span>
+                      {i.ask && <span className="ask">요청 · {i.ask}</span>}
+                      {last && <span className="last"><em>{last.kind === "reply" ? "담당" : "경영진"} {last.user_name}</em>{last.body}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : <p className="bi-note">올라온 보고 안건이 없습니다</p>}
+          </section>
+        </div>
+        <div className="xsh-col xbi-scroll">
+          <h5 className="xsh-h">담당자 노트</h5>
+          <section className="xbi-sec xsh-note">
+            <h6><i className="in" />내부 <span>심사 의견 {Array.isArray(votes) ? `${votes.length}명` : ""}</span></h6>
+            <InternalOpinions votes={votes} ownerId={deal.owner_id} />
+          </section>
+          <section className="xbi-sec xsh-note">
+            <h6><i className="out" />외부 파트너 <span>파트너사 의견</span></h6>
+            <PartnerOpinions deal={deal} readOnly />
+          </section>
+        </div>
+      </div>
+    </Sheet>
   );
 }

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
-import { GRADE_IDS, consensus, matchesSearch, metricAverages, scoreToGrade, avg } from "../lib.js";
+import { GRADE_IDS, consensus, matchesRoute, matchesSearch, metricAverages, scoreToGrade, avg } from "../lib.js";
 import { GradeLegend, Radar, TT, Treemap } from "../components/charts.jsx";
 import { DealRow, Empty, Icon, Loading } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
@@ -36,8 +36,9 @@ export default function Explorer() {
     (!p.grade || (p.grade === "none" ? !consensus(d) : consensus(d) === p.grade)) &&
     (!p.region || d.region === p.region) &&
     (!p.owner || d.owner_name === p.owner) &&
-    (!p.status || d.status === p.status)
-  ), [deals, p.q, p.grade, p.region, p.owner, p.status]);
+    (!p.status || d.status === p.status) &&
+    matchesRoute(d, p.route)
+  ), [deals, p.q, p.grade, p.region, p.owner, p.status, p.route]);
 
   if (!meta || !deals) return <Loading />;
 
@@ -45,7 +46,7 @@ export default function Explorer() {
   const sub = cat?.subs.find((s) => s.id === p.sub);
   const inScope = filtered.filter((d) => (!cat || d.category === cat.id) && (!sub || d.subcategory === sub.id));
   const list = [...inScope].sort(SORTS[sort].fn);
-  const activeFilters = ["q", "grade", "region", "owner", "status"].filter((k) => p[k]);
+  const activeFilters = ["q", "grade", "region", "owner", "status", "route"].filter((k) => p[k]);
 
   return (
     <>
@@ -79,8 +80,8 @@ export default function Explorer() {
               </Select>
             )}
             <input type="search" placeholder="검색" value={p.q || ""} onChange={(e) => set({ q: e.target.value })} aria-label="검색" style={{ width: 200 }} />
-            <Select value={p.grade || ""} onChange={(e) => set({ grade: e.target.value })} aria-label="합의 등급">
-              <option value="">합의 등급 전체</option>
+            <Select value={p.grade || ""} onChange={(e) => set({ grade: e.target.value })} aria-label="심사 등급">
+              <option value="">심사 등급 전체</option>
               {GRADE_IDS.map((g) => <option key={g} value={g}>{g}</option>)}
               <option value="none">미평가</option>
             </Select>
@@ -95,6 +96,12 @@ export default function Explorer() {
             <Select value={p.status || ""} onChange={(e) => set({ status: e.target.value })} aria-label="상태">
               <option value="">상태 전체</option>
               {meta.statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+            <Select value={p.route || ""} onChange={(e) => set({ route: e.target.value })} aria-label="추진 방식">
+              <option value="">추진 방식 전체</option>
+              {(meta.routes || []).map((r) => <option key={r.id} value={r.id}>{r.name} 가능</option>)}
+              <option value="decided">방식 확정</option>
+              <option value="undecided">방식 미확정</option>
             </Select>
             <Select value={sort} onChange={(e) => set({ sort: e.target.value === "score" ? "" : e.target.value })} aria-label="정렬">
               {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.name}</option>)}

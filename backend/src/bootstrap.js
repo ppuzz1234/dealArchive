@@ -22,7 +22,7 @@ export async function applySchema() {
 }
 
 export async function resetDb() {
-  await db.exec(`drop table if exists exec_issue_files, exec_issue_feedback, exec_issues, exec_feedback, drafts, stage_notes, schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
+  await db.exec(`drop table if exists deal_route_log, deal_routes, deal_diffs, partner_opinions, exec_issue_files, exec_issue_feedback, exec_issues, exec_feedback, drafts, stage_notes, schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
 }
 
 export async function seedIfEmpty({ force = false } = {}) {
@@ -43,16 +43,16 @@ export async function seedIfEmpty({ force = false } = {}) {
   return true;
 }
 
-/* 시트 한 줄 → 딜 1건(아카이브 상태). 6대 지표(m)가 있으면 초기 추정치로, 없으면 비워서 넣는다 */
-async function insertSheetDeal(t, d, ownerId) {
+/* 시트 한 줄 → 딜 1건(기본은 아카이브 상태, status 로 바꿀 수 있다). 6대 지표(m)가 있으면 초기 추정치로, 없으면 비워서 넣는다 */
+export async function insertSheetDeal(t, d, ownerId, status = "archived") {
   const metrics = d.m ? Object.fromEntries(METRICS.map((m, i) => [m.id, d.m[i]])) : {};
   const r = await t.query(
     `insert into deals(no, name, summary, cases, risks, category, subcategory, region, vehicle, sourcing_model,
                        grade_reason, next_action, metrics, metrics_estimated, status, owner_id, review_date, created_at, needs)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'archived',$15,$16,$16::date,$17)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$18,$15,$16,$16::date,$17)
      returning id`,
     [d.no, d.name, d.summary, d.cases, d.risks, d.cat, d.sub, d.region, d.vehicle || null, d.sourcing || null,
-     d.reason || null, d.next || null, JSON.stringify(metrics), !!d.m, ownerId, d.date, NEED_SEED[d.no] || null]
+     d.reason || null, d.next || null, JSON.stringify(metrics), !!d.m, ownerId, d.date, NEED_SEED[d.no] || null, status]
   );
   // 시트의 '우선순위' = 담당자 본인의 투표로 이관 (TBD는 미투표)
   if (d.grade) {
@@ -100,8 +100,22 @@ export async function ensureExec() {
   await db.query("insert into users(name, is_exec) values ($1, true) on conflict (name) do nothing", [EXEC_NAME]);
 }
 
+/* 예전 '소싱 모델' 글 칸 → 추진 방식 데이터. 뜻이 분명한 값(Original · 파트너 · 큐레이션)만 그 방식을 '유력'으로 옮긴다.
+   이미 그 방식의 줄이 있는 딜은 건드리지 않으므로 기동할 때마다 돌려도 한 번만 들어간다. 글 칸의 원래 값은 지우지 않는다.
+   그 밖의 값(잡화점 · 무역상 등)은 어느 방식인지 정해지지 않아 옮기지 않는다 */
+const OLD_SOURCING = { original: ["original", "오리지널"], partner: ["partner", "파트너"], curation: ["curation", "큐레이션"] };
+export async function migrateSourcing() {
+  for (const [route, words] of Object.entries(OLD_SOURCING)) {
+    await db.query(
+      `insert into deal_routes(deal_id, route, status, reason)
+       select id, $1, 'lead', '예전 소싱 모델 입력(' || trim(sourcing_model) || ')에서 옮김' from deals where lower(trim(sourcing_model)) = any($2)
+       on conflict (deal_id, route) do nothing`, [route, words]);
+  }
+}
+
 export async function bootstrap() {
   await applySchema();
+  await migrateSourcing();
   await ensureAdmin();
   await ensureExec();
   const seeded = await seedIfEmpty();

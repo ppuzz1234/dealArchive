@@ -32,7 +32,8 @@ const DEAL_SELECT = `
          (select count(*) from questions q where q.deal_id = d.id)::int as question_count,
          (select count(*) from questions q where q.deal_id = d.id
             and not exists (select 1 from answers a where a.question_id = q.id))::int as open_questions,
-         (select count(*) from attachments a where a.deal_id = d.id)::int as attachment_count
+         (select count(*) from attachments a where a.deal_id = d.id)::int as attachment_count,
+         (select coalesce(json_object_agg(dr.route, dr.status), '{}'::json) from deal_routes dr where dr.deal_id = d.id) as routes
     from deals d left join users u on u.id = d.owner_id`;
 
 /* 단건에는 상품화 방안(plan)·원본 슬라이드(slides)를 붙인다 — 크기가 커서 목록(DEAL_SELECT)에는 싣지 않는다 */

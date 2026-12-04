@@ -4,6 +4,7 @@
            판단(go · hold · comment)은 경영진으로 지정된 사람(users.is_exec)만, 답글은 그 딜의 담당자 · 이슈를 쓴 사람 · 관리자만 남긴다.
            지우기는 쓴 사람 또는 관리자.
    첨부: 판단 · 답글마다 파일(최대 5개, 파일당 15MB — DB 에 보관)과 링크(최대 5개, http/https)를 붙일 수 있다(exec_issue_files).
+   경영진도 담당자의 특정 글에 코멘트를 단다(parent_id).
          multipart 로 보낸다: files(파일들) · links(주소 배열의 JSON 글자) · verdict · body. 글과 함께 지워진다.
    경영진 지정: 관리자만(PUT /exec/users/:id). 로그인이 없어 화면에서 그 사람을 고르면 누구나 그 권한으로 쓸 수 있다는 한계는 그대로다. */
 import { Router } from "express";
@@ -19,7 +20,7 @@ const MAX_LINKS = 5;
 const SELECT = `select i.id, i.category, i.title, i.body, i.ask, to_char(i.due_on, 'YYYY-MM-DD') as due_on, i.status, i.deal_id, d.name as deal_name, d.owner_id as deal_owner_id,
                        i.user_id, u.name as user_name, i.created_at, i.updated_at
                 from exec_issues i join users u on u.id = i.user_id left join deals d on d.id = i.deal_id`;
-const FB = `select f.id, f.issue_id, f.kind, f.body, f.user_id, u.name as user_name, f.created_at
+const FB = `select f.id, f.issue_id, f.parent_id, f.kind, f.body, f.user_id, u.name as user_name, f.created_at
             from exec_issue_feedback f join users u on u.id = f.user_id`;
 
 const isExec = async (userId) => !!(await query("select is_exec from users where id = $1", [userId])).rows[0]?.is_exec;
@@ -50,6 +51,13 @@ async function saveAttachments(feedbackId, { files, urls }) {
     await query("insert into exec_issue_files(feedback_id, kind, filename, mime, size, data) values ($1,'file',$2,$3,$4,$5)", [feedbackId, filename, f.mimetype, f.size, f.buffer]);
   }
   for (const url of urls) await query("insert into exec_issue_files(feedback_id, kind, url) values ($1,'link',$2)", [feedbackId, url]);
+}
+/* 어느 글에 다는 글인지(parent_id) — 같은 이슈의 글이어야 하고, 답글에 다는 글은 그 맨 위 글 아래로 모은다(한 단계). 없으면 맨 위 글 */
+async function parentOf(v, issueId) {
+  if (!v) return null;
+  const p = (await query("select id, parent_id from exec_issue_feedback where id = $1 and issue_id = $2", [idOf(v), issueId])).rows[0];
+  if (!p) throw new HttpError(400, "글을 달 대상을 찾을 수 없습니다");
+  return p.parent_id || p.id;
 }
 const idOf = (v) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "번호가 올바르지 않습니다"); return n; };
 
@@ -118,12 +126,14 @@ r.post("/issues/:id/feedback", upload.array("files"), wrap(async (req, res) => {
   const body = text1000(req.body?.body), att = attachmentsOf(req);
   if (!body && verdict === "hold") throw new HttpError(400, "재검토는 사유를 적어 주세요");
   if (!body && !verdict && !att.files.length && !att.urls.length) throw new HttpError(400, "코멘트 내용을 입력하세요");
-  const { rows } = await query("insert into exec_issue_feedback(issue_id, kind, body, user_id) values ($1,$2,$3,$4) returning id", [id, verdict || "comment", body, userId]);
+  // 특정 글에 다는 코멘트(parent_id)는 판단 없이 — 판단(진행 · 재검토)은 이슈 전체에 대한 것이라 맨 위 글로만 남긴다
+  const parentId = verdict ? null : await parentOf(req.body?.parent_id, id);
+  const { rows } = await query("insert into exec_issue_feedback(issue_id, parent_id, kind, body, user_id) values ($1,$2,$3,$4,$5) returning id", [id, parentId, verdict || "comment", body, userId]);
   await saveAttachments(rows[0].id, att);
   res.status(201).json({ ok: true });
 }));
 
-/* 담당자 답글 — { body } · 그 딜의 담당자, 이슈를 쓴 사람, 관리자 */
+/* 담당자 글 · 답글 — { body, parent_id? } · 그 딜의 담당자, 이슈를 쓴 사람, 관리자 */
 r.post("/issues/:id/replies", upload.array("files"), wrap(async (req, res) => {
   const userId = requireUser(req), id = idOf(req.params.id);
   const { rows } = await query("select i.user_id, d.owner_id from exec_issues i left join deals d on d.id = i.deal_id where i.id = $1", [id]);
@@ -132,7 +142,8 @@ r.post("/issues/:id/replies", upload.array("files"), wrap(async (req, res) => {
   if (!mine) throw new HttpError(403, "그 딜의 담당자(또는 관리자)만 답글을 달 수 있습니다");
   const body = text1000(req.body?.body), att = attachmentsOf(req);
   if (!body && !att.files.length && !att.urls.length) throw new HttpError(400, "답글 내용을 입력하세요");
-  const fb = await query("insert into exec_issue_feedback(issue_id, kind, body, user_id) values ($1,'reply',$2,$3) returning id", [id, body, userId]);
+  const parentId = await parentOf(req.body?.parent_id, id);
+  const fb = await query("insert into exec_issue_feedback(issue_id, parent_id, kind, body, user_id) values ($1,$2,'reply',$3,$4) returning id", [id, parentId, body, userId]);
   await saveAttachments(fb.rows[0].id, att);
   res.status(201).json({ ok: true });
 }));

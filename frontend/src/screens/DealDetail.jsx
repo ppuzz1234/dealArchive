@@ -8,9 +8,14 @@ import { ChartCard, GradeSplitBar, Radar } from "../components/charts.jsx";
 import { Avatar, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 import { PlanView, SlidesButton } from "../components/Slides.jsx";
 import { StageLog } from "../components/StageNotes.jsx";
+import { PartnerOpinions } from "../components/Opinions.jsx";
+import { DealDiffs } from "../components/Diffs.jsx";
+import { DealRoutes } from "../components/Routes.jsx";
 import { DealIssues } from "../components/Issues.jsx";
 import { useArrowNav } from "../useArrowNav.js";
 import { drop, load, peek, warm } from "../dealCache.js";
+
+const RAIL_TOP = 76; // 위쪽 막대(68px) 바로 아래
 
 export default function DealDetail() {
   const { id } = useParams();
@@ -22,6 +27,19 @@ export default function DealDetail() {
   const [deal, setDeal] = useState(() => peek("deal", dealId));
   const [err, setErr] = useState(null);
   const want = useRef(dealId), shown = useRef(deal), seenUser = useRef(userId);
+  /* 오른쪽 열 고정 위치 — 화면보다 낮으면 위쪽 막대 아래에 붙고, 화면보다 높으면 열의 아래 끝이 화면 아래에 닿을 때 붙는다
+     (그래야 낮은 화면에서도 등급 투표 아래쪽이 잘리지 않는다). 열 높이나 창 크기가 바뀌면 다시 맞춘다 */
+  const rail = useRef(null);
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return undefined;
+    const fit = () => { el.style.top = `${Math.min(RAIL_TOP, window.innerHeight - el.offsetHeight - 16)}px`; };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    window.addEventListener("resize", fit);
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
+  });
   want.current = dealId; shown.current = deal;
   // 늦게 도착한 응답이 화면을 덮어쓰지 않게, 지금 주소의 딜일 때만 반영한다
   const show = useCallback((d) => { if (want.current === d.id) { setDeal(d); setErr(null); } }, []);
@@ -113,8 +131,8 @@ export default function DealDetail() {
           </div>
         </div>
         <div className="grade-box card card-pad">
-          <div className="gb"><Grade g={head.owner_grade} lg hidden={hidden} />담당자 등급</div>
-          <div className="gb"><Grade g={cg} lg />합의 등급</div>
+          <div className="gb"><Grade g={head.owner_grade} lg hidden={hidden} />최종 등급</div>
+          <div className="gb"><Grade g={cg} lg />심사 등급</div>
           <div className="gb"><b style={{ fontSize: 22, color: "var(--txt)" }}>{head.vote_count}</b>투표</div>
         </div>
         <div className="actions" style={{ width: "100%", justifyContent: "flex-end", marginLeft: 0 }}>
@@ -146,7 +164,7 @@ export default function DealDetail() {
             <div className="sec">
               <h4>핵심 조건</h4>
               <div className="kv">
-                <KV k="비히클" v={deal.vehicle} /><KV k="소싱 모델" v={deal.sourcing_model} />
+                <KV k="비히클" v={deal.vehicle} />
                 <KV k="기대수익률" v={deal.target_return} /><KV k="투자기간·만기" v={deal.horizon} />
                 <KV k="유동성·환매" v={deal.liquidity_terms} /><KV k="최소 투자금액" v={deal.min_ticket} />
               </div>
@@ -165,13 +183,23 @@ export default function DealDetail() {
             </section>
           )}
 
+          <DealRoutes deal={deal} onChange={refresh} />
           {meta.stages && <StageLog deal={deal} stages={meta.stages} onChange={refresh} />}
           {meta.issue_categories && <DealIssues deal={deal} />}
+          <section className="card" id="deal-diffs">
+            <div className="card-head"><h3>차별성</h3><span className="hint">이 딜이 다른 상품과 다른 점과 그 근거(링크 가능) · 담당자가 적고 Executive BI 에 나옵니다</span></div>
+            <div className="card-body"><DealDiffs deal={deal} /></div>
+          </section>
+          <section className="card" id="partner-opinions">
+            <div className="card-head"><h3>외부 파트너 의견</h3><span className="hint">심사 단계로 넘어간 딜에 대해 파트너사가 준 의견 · Executive BI 에 함께 나옵니다</span></div>
+            <div className="card-body"><PartnerOpinions deal={deal} /></div>
+          </section>
           <QA deal={deal} isOwner={isOwner} onChange={refresh} />
           <Files deal={deal} isOwner={isOwner} onChange={refresh} />
         </div>
 
-        <div className="grid" style={{ gap: 16, alignContent: "start" }}>
+        {/* 오른쪽 열(6대 지표 · 등급 투표)은 높이가 늘 같아, 왼쪽 열을 내려 읽는 동안 화면에 붙어 따라온다 */}
+        <div className="grid detail-rail" ref={rail} style={{ gap: 16, alignContent: "start" }}>
           <ChartCard
             title="6대 지표"
             hint={deal.metrics_estimated ? "초기 추정치 — 편집에서 확정" : "1~5점"}
@@ -199,7 +227,7 @@ export default function DealDetail() {
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="row"><div className="nm" style={{ flex: 1 }}>{d.name}</div><Grade g={consensus(d)} /></div>
-                    <div className="muted" style={{ fontSize: 12 }}>{catName(meta, d.category, d.subcategory)} · 유사도 {Math.round(s.score * 100)}</div>
+                    <div className="muted" style={{ fontSize: 13 }}>{catName(meta, d.category, d.subcategory)} · 유사도 {Math.round(s.score * 100)}</div>
                     <div className="why">{s.reasons.map((r) => <span key={r} className="chip">{r}</span>)}</div>
                   </div>
                 </Link>
@@ -245,7 +273,7 @@ function VotePanel({ deal, onChange }) {
           {mine && <button className="btn ghost sm" onClick={cancel}>투표 취소</button>}
           <button className="btn primary sm" disabled={!grade || !userId} onClick={submit}>{mine ? "투표 수정" : "투표하기"}</button>
         </div>
-        {!userId && <p className="muted mt-8" style={{ fontSize: 12 }}>오른쪽 위에서 담당자를 선택하면 투표할 수 있습니다.</p>}
+        {!userId && <p className="muted mt-8" style={{ fontSize: 13 }}>오른쪽 위에서 담당자를 선택하면 투표할 수 있습니다.</p>}
 
         <div className="mt-16"><GradeSplitBar dist={gradeDist(deal.votes.map((v) => v.grade))} /></div>
 
@@ -260,7 +288,7 @@ function VotePanel({ deal, onChange }) {
             </div>
           )}
           {!deal.self_hidden && deal.status === "review" && deal.owner_id === userId && deal.owner_grade && deal.peer_votes < deal.reveal_min && (
-            <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }}>
+            <p className="muted" style={{ fontSize: 13, margin: "0 0 8px" }}>
               내 등급은 다른 담당자에게 아직 '?'로 보입니다 — {deal.reveal_min - deal.peer_votes}명 더 투표하면 공개 (현재 {deal.peer_votes}/{deal.reveal_min})
             </p>
           )}

@@ -48,7 +48,7 @@ export function SlidesButton({ slides, name, className = "btn sm" }) {
       <button type="button" className={className} onClick={() => setOpen(true)}><Icon name="file" width={15} />원본 슬라이드 보기</button>
       {open && (
         <Modal wide title={`원본 슬라이드${name ? ` · ${name}` : ""}`} onClose={() => setOpen(false)}>
-          <p className="muted" style={{ fontSize: 12.5 }}>업로드한 pptx 의 도형과 글을 그대로 옮겨 그린 화면입니다. 글꼴과 줄바꿈은 PowerPoint 와 조금 다를 수 있습니다.</p>
+          <p className="muted" style={{ fontSize: 13 }}>업로드한 pptx 의 도형과 글을 그대로 옮겨 그린 화면입니다. 글꼴과 줄바꿈은 PowerPoint 와 조금 다를 수 있습니다.</p>
           {slides.map((s, i) => <SlideView key={i} slide={s} label={`${i + 1}쪽`} />)}
         </Modal>
       )}

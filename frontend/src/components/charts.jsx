@@ -197,7 +197,7 @@ export function squarify(items, x, y, w, h) {
 
 /* items: [{ key, label, value, weight?, grade, tooltip, sub }] — 면적 = weight ?? value(딜 수), 색 = grade (무슨 등급인지는 gradeLabel)
    wrap: 이름을 자르지 않고 여러 줄로 모두 적는다(보조 문구는 생략) */
-export function Treemap({ items, height = 300, onSelect, gradeLabel = "합의 등급", dense = false, active = null, wrap = false }) {
+export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 등급", dense = false, active = null, wrap = false }) {
   const [ref, w] = useSize();
   const tt = useTooltip();
   const tiles = w ? squarify(items.filter((i) => i.value > 0), 0, 0, w, height) : [];

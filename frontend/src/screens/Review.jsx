@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
-import { catName, consensus, fmtDate } from "../lib.js";
+import { catName, fmtDate } from "../lib.js";
 import { Empty, Grade, Loading } from "../components/ui.jsx";
 
 export default function Review() {
@@ -41,7 +41,7 @@ export default function Review() {
 
       <section className="card">
         <div className="rv-row head">
-          <div>딜</div><div>담당자 등급</div><div>투표 진행</div><div>합의 등급</div><div>내 투표 · Q&amp;A</div>
+          <div>딜</div><div>최종 등급</div><div>투표 진행</div><div>내 투표</div>
         </div>
         {list.length === 0 && (
           <Empty title={tab === "pending" ? "투표할 딜이 없습니다" : tab === "open" ? "답변 대기 중인 질문이 없습니다" : "심사중인 딜이 없습니다"}>
@@ -49,23 +49,25 @@ export default function Review() {
           </Empty>
         )}
         {list.map((d) => (
-          <div key={d.id} className="rv-row" style={{ cursor: "pointer" }} onClick={() => nav(`/deals/${d.id}${tab === "open" ? "#qa" : ""}`)}>
+          <div key={d.id} className={`rv-row ${userId && !d.my_grade && d.status === "review" ? "todo" : ""}`} style={{ cursor: "pointer" }} onClick={() => nav(`/deals/${d.id}${tab === "open" ? "#qa" : ""}`)}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700 }} className="ellipsis">{d.name}</div>
-              <div className="muted" style={{ fontSize: 12 }}>{catName(meta, d.category)} › {catName(meta, d.category, d.subcategory)} · {d.owner_name} · {fmtDate(d.created_at)}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{catName(meta, d.category)} › {catName(meta, d.category, d.subcategory)} · {d.owner_name} · {fmtDate(d.created_at)}</div>
             </div>
             <div><Grade g={d.owner_grade} hidden={d.self_hidden} /></div>
             <div>
-              <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>{d.vote_count} / {voters}명</div>
+              <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>{d.vote_count} / {voters}명</div>
               <div style={{ height: 8, borderRadius: 99, background: "color-mix(in srgb, var(--s1) 18%, var(--panel-2))" }}
                 role="meter" aria-valuemin={0} aria-valuemax={voters} aria-valuenow={d.vote_count} aria-label="투표 진행">
                 <div style={{ height: 8, borderRadius: 99, background: "var(--s1)", width: `${Math.min(100, (d.vote_count / voters) * 100)}%` }} />
               </div>
             </div>
-            <div className="row"><Grade g={consensus(d)} />{d.avg_score != null && <span className="muted">{d.avg_score.toFixed(1)}</span>}</div>
-            <div className="row">
-              {d.my_grade ? <Grade g={d.my_grade} title="내 투표" /> : <span className="chip warn">미투표</span>}
-              {d.question_count > 0 && <span className={`chip ${d.open_questions ? "warn" : ""}`}>Q {d.question_count}{d.open_questions ? ` · 대기 ${d.open_questions}` : ""}</span>}
+            {/* 내 투표 — 했으면 내 등급을 크게, 아직이면 테두리로 눈에 띄게 하고 '투표하기'(딜 상세의 등급 투표로 간다) */}
+            <div className="rv-mine">
+              {d.my_grade ? <><Grade g={d.my_grade} lg title="내 투표" /><span className="done">투표 완료</span></>
+                : d.status !== "review" ? <span className="muted">-</span>
+                : userId ? <button type="button" className="btn primary sm" onClick={(e) => { e.stopPropagation(); nav(`/deals/${d.id}`); }}>투표하기</button>
+                : <span className="muted" title="오른쪽 위에서 담당자를 선택하면 투표할 수 있습니다">담당자 선택 후 투표</span>}
             </div>
           </div>
         ))}

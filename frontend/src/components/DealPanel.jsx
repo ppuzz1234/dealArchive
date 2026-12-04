@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { catName, consensus, fmtDate, stageOf } from "../lib.js";
+import { catName, consensus, fmtDate, routeText, stageOf } from "../lib.js";
 import { StageNoteList } from "./StageNotes.jsx";
 import { load, peek, warm } from "../dealCache.js";
 import { Grade, Icon } from "./ui.jsx";
@@ -41,44 +41,38 @@ export default function DealPanel({ deal, meta, stageName, onClose, onPrev, onNe
     if ((deal.stage || "") === id) return;
     if (await run(() => api.updateDeal(deal.id, { stage: id || null }), id ? `단계를 '${stageName(id)}'(으)로 바꿨습니다` : "단계 지정을 풀었습니다")) await reloadDeals();
   };
-  const facts = [["비히클", deal.vehicle], ["기대수익률", deal.target_return], ["투자기간", deal.horizon], ["유동성 조건", deal.liquidity_terms], ["최소 투자금액", deal.min_ticket], ["지역", deal.region]].filter(([, v]) => v);
-  const path = stages.filter((s) => !s.off);
-  const at = path.findIndex((s) => s.id === deal._stage);
+  const facts = [["추진 방식", routeText(meta, deal)], ["비히클", deal.vehicle], ["기대수익률", deal.target_return], ["투자기간", deal.horizon], ["유동성 조건", deal.liquidity_terms], ["최소 투자금액", deal.min_ticket], ["지역", deal.region]].filter(([, v]) => v);
+  /* 단계 줄 오른쪽의 지정 단추 — 손으로 지정하는 단계(선정 · 구조화 · 출시 · 보류)는 '이 단계로',
+     자동으로 정해지는 단계(아이디어 · 심사)는 지금 손으로 지정된 상태일 때만 자동 판정 결과의 줄에 '자동으로 되돌리기' */
+  const stageAction = (s) => {
+    if (s.manual) {
+      return deal.stage === s.id
+        ? <span className="sn-tag on">지정됨</span>
+        : <button type="button" className="sn-pick" onClick={() => setStage(s.id)}>{s.off ? "보류로 지정" : "이 단계로"}</button>;
+    }
+    if (!deal.stage) return <span className="sn-tag">자동</span>;
+    return s.id === auto ? <button type="button" className="sn-pick" onClick={() => setStage("")} title="단계 지정을 풀고 자동 판정으로 돌아갑니다">자동으로 되돌리기</button> : <span className="sn-tag">자동</span>;
+  };
   return (
     <>
       <div className="bi-drawer-back" onClick={onClose} />
       <aside className="bi-drawer" role="dialog" aria-label={`${deal.name} 세부`}>
         <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="muted" style={{ fontSize: 12.5 }}>{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)}</div>
+            <div className="muted" style={{ fontSize: 13 }}>{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)}</div>
             <h2>{deal.name}</h2>
-            <div className="muted" style={{ fontSize: 12.5 }}>{deal._owner} · 등록 {fmtDate(deal.created_at)}</div>
+            <div className="muted" style={{ fontSize: 13 }}>{deal._owner} · 등록 {fmtDate(deal.created_at)}</div>
           </div>
           <button type="button" className="btn ghost sm" disabled={!onPrev} onClick={onPrev || undefined} title="이전 딜 (←)" aria-label="이전 딜"><Icon name="back" width={14} /></button>
           <button type="button" className="btn ghost sm" disabled={!onNext} onClick={onNext || undefined} title="다음 딜 (→)" aria-label="다음 딜"><Icon name="chevron" width={14} /></button>
           <button type="button" className="btn ghost sm" onClick={onClose} aria-label="닫기"><Icon name="close" /></button>
         </div>
 
+        {/* 진행 단계 — 단계 줄 하나가 진행 표시 · 단계 지정 · 그 단계의 주요 사항을 함께 맡는다 */}
         <div>
-          <h6>진행 단계</h6>
-          <ol className="bi-steps">
-            {path.map((s, i) => <li key={s.id} className={at < 0 ? "" : i < at ? "done" : i === at ? "now" : ""}><i />{s.name}</li>)}
-          </ol>
-          {at < 0 && <p className="bi-note" style={{ marginTop: 6 }}>현재 <b>{stageName(deal._stage)}</b> 상태입니다.</p>}
-          <div className="bi-setstage" role="group" aria-label="단계 지정">
-            <button type="button" className={`btn sm ${!deal.stage ? "on" : ""}`} aria-pressed={!deal.stage} onClick={() => setStage("")}>자동 ({stageName(auto)})</button>
-            {stages.filter((s) => s.manual).map((s) => (
-              <button type="button" key={s.id} className={`btn sm ${deal.stage === s.id ? "on" : ""}`} aria-pressed={deal.stage === s.id} onClick={() => setStage(s.id)}>{s.name}</button>
-            ))}
-          </div>
-          <p className="bi-note">'자동'은 담당자 등급이 A 이고 다른 담당자 투표가 3건 이상이면 심사, 그 밖에는 아이디어입니다. 선정 이후 단계는 여기서 지정합니다.</p>
-        </div>
-
-        <div>
-          <h6>단계별 주요 사항 {notes ? <span className="muted">{notes.length}건</span> : null}</h6>
-          {notes ? <StageNoteList stages={stages} current={deal._stage} notes={notes} limit={3} />
-            : heldNotes ? <div style={{ visibility: "hidden" }} aria-hidden="true"><StageNoteList stages={stages} current={deal._stage} notes={heldNotes} limit={3} /></div>
-            : <p className="bi-note">{notes === false ? "기록을 불러오지 못했습니다." : "불러오는 중…"}</p>}
+          <h6>진행 단계 <span className="muted">{notes ? `주요 사항 ${notes.length}건` : notes === false ? "기록을 불러오지 못했습니다" : "기록 불러오는 중…"}</span></h6>
+          <StageNoteList stages={stages} current={deal._stage} notes={notes || heldNotes || []} limit={3} all ghost={!notes} action={stageAction} />
+          <p className="bi-note">아이디어 · 심사는 자동으로 정해집니다(최종 등급 A + 다른 담당자 투표 3건 이상이면 심사). 선정부터는 그 단계의 단추를 눌러 지정합니다.</p>
           <Link to={`/deals/${deal.id}#stage-log`} className="sn-more">딜 상세에서 기록·관리 →</Link>
         </div>
 
@@ -99,7 +93,7 @@ export default function DealPanel({ deal, meta, stageName, onClose, onPrev, onNe
         </div>
 
         <div className="bi-facts">
-          <div><span>합의 등급</span><b><Grade g={consensus(deal)} /> <span className="muted">{deal.vote_count}표</span></b></div>
+          <div><span>심사 등급</span><b><Grade g={consensus(deal)} /> <span className="muted">{deal.vote_count}표</span></b></div>
           <div><span>질문</span><b>{deal.question_count}건{deal.open_questions ? ` (미답변 ${deal.open_questions})` : ""}</b></div>
           {facts.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}
         </div>

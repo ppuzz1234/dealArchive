@@ -10,4 +10,5 @@ export const NEED_SEED = {
   30: ["rare", "inherit"], 31: ["rare"], 32: ["inherit", "phil"], 33: ["inherit"], 34: ["inherit"],
   // 2026-12-01 추가 이관(No.35~42)
   35: ["rare"], 36: ["growth"], 37: ["income", "growth"], 38: ["stable", "income"], 39: ["stable"], 40: ["income", "inherit"], 41: ["rare"], 42: ["growth"],
+  43: ["income"], 44: ["income", "stable"], 45: ["income"], 46: ["growth"], 47: ["growth"], 48: ["growth"], 49: ["rare", "growth"],
 };

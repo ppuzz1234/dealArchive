@@ -7,12 +7,13 @@ import { Radar } from "./charts.jsx";
 import {
   CalendarCheck, CaretDown, ChartScatter, GearSix, X, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
   LinkSimple, List, MagnifyingGlass, Moon, Newspaper, Paperclip, PencilSimple, Sun, Trash, Vault, ArrowsIn, ArrowsOut, PresentationChart,
+  CalendarBlank,
 } from "@phosphor-icons/react";
 
 /* 아이콘 — Phosphor. 화면 코드는 이름으로만 쓰고, 어떤 그림인지는 여기서만 정한다.
    메뉴 아이콘은 딜/금융 성격의 세트(원형 차트 · 금고 · 의사봉 · 악수 · 신문 · 사원증 · 달력 체크). */
 const ICONS = {
-  dash: ChartPieSlice, bi: ChartScatter, close: X, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck,
+  dash: ChartPieSlice, bi: ChartScatter, close: X, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck, date: CalendarBlank,
   search: MagnifyingGlass, menu: List, chevron: CaretRight, back: CaretLeft, down: CaretDown, check: Check, edit: PencilSimple, trash: Trash,
   file: FileText, sun: Sun, moon: Moon, link: LinkSimple, msg: ChatCircleText, clip: Paperclip, gear: GearSix,
   exec: PresentationChart, expand: ArrowsOut, shrink: ArrowsIn,
@@ -59,7 +60,7 @@ export function DealCard({ deal }) {
         <span className="r">
           {deal.open_questions > 0 && <span className="chip warn" title="미답변 질문">Q {deal.open_questions}</span>}
           <span className="muted">{deal.vote_count}표</span>
-          <Grade g={cg} title="합의 등급(투표 평균)" />
+          <Grade g={cg} title="심사 등급(투표 평균)" />
         </span>
       </div>
     </Link>
@@ -95,7 +96,7 @@ export function DealRow({ deal }) {
           {deal.open_questions > 0 && <span className="chip warn" title="미답변 질문">Q {deal.open_questions}</span>}
         </span>
       </div>
-      <Grade g={deal.owner_grade} lg hidden={deal.self_hidden} title="담당자 등급" />
+      <Grade g={deal.owner_grade} lg hidden={deal.self_hidden} title="최종 등급" />
     </Link>
   );
 }

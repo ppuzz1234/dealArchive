@@ -38,15 +38,6 @@ export default function BI() {
   const openDeal = (id) => set({ deal: String(id) }, false);
   // 세부 패널의 이전·다음 딜(키보드 ← →) — 전략적 접근 타일에 놓인 순서(위 → 아래)를 따른다. 타일이 없으면 목록 순서
   const flowOrder = useRef(null);
-  const stepId = (dir) => {
-    if (!dealId) return null;
-    const ids = flowOrder.current?.includes(dealId) ? flowOrder.current : (view?.list || []).map((d) => d.id);
-    return ids.includes(dealId) ? ids[ids.indexOf(dealId) + dir] ?? null : null;
-  };
-  const stepDeal = (dir) => { const to = stepId(dir); return to != null ? () => set({ deal: String(to) }) : null; };
-  const prevDeal = stepDeal(-1), nextDeal = stepDeal(1);
-  const nearIds = [stepId(1), stepId(2), stepId(-1), stepId(-2)]; // 세부 패널이 미리 받아 둘 앞뒤 딜
-  useArrowNav(prevDeal, nextDeal);
   // 전략적 접근 타일에서 끌어다 놓아 바꾼 니즈 연결 저장(첫 번째가 주 접점)
   const changeNeeds = async (d, needs) => {
     if (await run(() => api.updateDeal(d.id, { needs }), `'${d.name}'의 니즈 연결을 바꿨습니다`)) await reloadDeals();
@@ -67,6 +58,16 @@ export default function BI() {
       cats: meta.categories.filter((c) => all.some((d) => d.category === c.id)),
     };
   }, [meta, deals, f.cat, f.stage, f.owner, f.region]);
+  // (view 를 쓰므로 그 뒤에 둔다 — 앞에 있으면 패널이 열린 주소로 바로 들어왔을 때 화면이 죽는다)
+  const stepId = (dir) => {
+    if (!dealId) return null;
+    const ids = flowOrder.current?.includes(dealId) ? flowOrder.current : (view?.list || []).map((d) => d.id);
+    return ids.includes(dealId) ? ids[ids.indexOf(dealId) + dir] ?? null : null;
+  };
+  const stepDeal = (dir) => { const to = stepId(dir); return to != null ? () => set({ deal: String(to) }) : null; };
+  const prevDeal = stepDeal(-1), nextDeal = stepDeal(1);
+  const nearIds = [stepId(1), stepId(2), stepId(-1), stepId(-2)]; // 세부 패널이 미리 받아 둘 앞뒤 딜
+  useArrowNav(prevDeal, nextDeal);
 
   if (!meta || !deals) return <Loading />;
   if (!view) return <div className="card"><Empty title="단계 정보를 불러오지 못했습니다">API 서버를 최신 버전으로 다시 시작해 주세요</Empty></div>;
@@ -176,7 +177,7 @@ const dealTip = (d, meta) => tipHtml(d.name, [
   ["분류", `${catName(meta, d.category)} · ${catName(meta, d.category, d.subcategory)}`],
   ["담당자", d._owner],
   ["종합 점수", fx(d._score, 2)],
-  ["합의 등급", consensus(d) || "미평가"],
+  ["심사 등급", consensus(d) || "미평가"],
 ]);
 
 /* ---------- 파이프라인 맵: 대분류(행) × 단계(열), 점 하나 = 사업 1건 ---------- */
@@ -216,7 +217,7 @@ function PipelineMap({ view, meta, f, onDeal, onStage, onCat }) {
           axisLabel: {
             interval: 0, margin: 10, lineHeight: 17,
             formatter: (id) => { const s = stages.find((x) => x.id === id); return `{${f.stage === id ? "on" : "n"}|${s.name}}\n{c|${view.stageCount[id]}건}`; },
-            rich: { n: { color: t.txt, fontWeight: 700, fontSize: 13 }, on: { color: t.accentInk, fontWeight: 800, fontSize: 13 }, c: { color: t.txt3, fontSize: 11.5 } },
+            rich: { n: { color: t.txt, fontWeight: 700, fontSize: 13 }, on: { color: t.accentInk, fontWeight: 800, fontSize: 13 }, c: { color: t.txt3, fontSize: 12 } },
           },
         },
         { type: "value", min: 0, max: stages.length, show: false },
@@ -276,7 +277,7 @@ export function PriorityMatrix({ list, stages, onDeal, fill = false }) {
     const axis = (name, gap) => ({
       type: "value", min: 1, max: 5, interval: 1, name, nameLocation: "middle", nameGap: gap,
       nameTextStyle: { color: t.txt2, fontSize: 12 }, axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: t.txt3, fontSize: 11 }, splitLine: { lineStyle: { color: t.grid } },
+      axisLabel: { color: t.txt3, fontSize: 12 }, splitLine: { lineStyle: { color: t.grid } },
     });
     return {
       grid: { left: 52, right: 18, top: 14, bottom: 48 },
@@ -296,7 +297,7 @@ export function PriorityMatrix({ list, stages, onDeal, fill = false }) {
         markLine: { silent: true, symbol: "none", animation: false, label: { show: false }, lineStyle: { color: t.axis, type: "solid", width: 1 }, data: [{ xAxis: 3 }, { yAxis: 3 }] },
         markArea: {
           silent: true, itemStyle: { color: t.panel2, opacity: 0.7 },
-          label: { position: "insideTopRight", color: t.txt3, fontSize: 11.5, fontWeight: 600 },
+          label: { position: "insideTopRight", color: t.txt3, fontSize: 12, fontWeight: 600 },
           data: [[{ name: "매력 · 실행 모두 높음", coord: [3, 3] }, { coord: [5, 5] }]],
         },
       }],
@@ -403,7 +404,7 @@ function MetricDots({ list, meta, f, onDeal, onCat }) {
       grid: metrics.map((_, i) => ({ left: L + i * (fw + GAP), width: fw, top: TOP, height: rows.length * RH })),
       xAxis: metrics.map((_, i) => ({
         gridIndex: i, type: "value", min: 1, max: 5, interval: 1, axisLine: hidden, axisTick: hidden,
-        axisLabel: { color: t.txt3, fontSize: 10.5, margin: 6 }, splitLine: { show: false },
+        axisLabel: { color: t.txt3, fontSize: 11.5, margin: 6 }, splitLine: { show: false },
       })),
       yAxis: metrics.map((_, i) => ({
         gridIndex: i, type: "category", inverse: true, data: rows.map((r) => r.label), axisLine: hidden, axisTick: hidden, splitLine: hidden,
@@ -463,7 +464,7 @@ function OwnerStages({ list, stages, onPick }) {
 /* ---------- 개별 건 목록 ---------- */
 const COLS = [
   { key: "stage", label: "단계" }, { key: "name", label: "사업" }, { key: "cat", label: "분류" }, { key: "owner", label: "담당자" },
-  { key: "score", label: "종합 점수", num: true }, { key: "grade", label: "합의 등급" }, { key: "open", label: "미답변", num: true },
+  { key: "score", label: "종합 점수", num: true }, { key: "grade", label: "심사 등급" }, { key: "open", label: "미답변", num: true },
 ];
 function DealTable({ list, meta, stages, onDeal }) {
   const [sort, setSort] = useState({ key: "stage", dir: -1 });

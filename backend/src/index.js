@@ -11,6 +11,9 @@ import schedule from "./routes/schedule.js";
 import slides from "./routes/slides.js";
 import drafts from "./routes/drafts.js";
 import exec from "./routes/exec.js";
+import partners from "./routes/partners.js";
+import routes from "./routes/routes.js";
+import diffs from "./routes/diffs.js";
 
 const app = express();
 const PORT = process.env.PORT || 4700;
@@ -33,6 +36,9 @@ app.use("/api/schedule", schedule);
 app.use("/api/slides", slides);
 app.use("/api/drafts", drafts);
 app.use("/api/exec", exec);
+app.use("/api", partners);
+app.use("/api", diffs);
+app.use("/api", routes);
 app.use("/api", misc);
 
 app.use((_req, res) => res.status(404).json({ error: "Not Found" }));

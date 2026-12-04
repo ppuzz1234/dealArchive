@@ -186,6 +186,8 @@ create table if not exists exec_issue_feedback (
 );
 alter table exec_issue_feedback drop constraint if exists exec_issue_feedback_kind_check;
 update exec_issue_feedback set kind = 'go' where kind = 'check';
+-- parent_id: 어느 글에 단 답글인지(없으면 맨 위 글). 답글은 한 단계만 — 답글의 답글은 같은 맨 위 글 아래로 모은다
+alter table exec_issue_feedback add column if not exists parent_id integer references exec_issue_feedback(id) on delete cascade;
 create index if not exists idx_exec_issue_feedback_issue on exec_issue_feedback(issue_id);
 -- thread 의 글(판단 · 답글)에 붙는 첨부 — kind: file(파일명 · mime · size · data) | link(url). 글이 지워지면 함께 지워진다
 create table if not exists exec_issue_files (
@@ -200,3 +202,52 @@ create table if not exists exec_issue_files (
   created_at  timestamptz not null default now()
 );
 create index if not exists idx_exec_issue_files_feedback on exec_issue_files(feedback_id);
+
+-- 외부 파트너 의견 — 심사 단계로 넘어간 딜부터 받는다(src/routes/partners.js). 파트너에게 계정이 없어 담당자가 파트너사 이름과 함께 적는다
+-- stance: positive(긍정) | neutral(중립) | negative(부정)
+create table if not exists partner_opinions (
+  id          serial primary key,
+  deal_id     integer not null references deals(id) on delete cascade,
+  partner     text not null,
+  stance      text not null,
+  body        text not null,
+  user_id     integer references users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists idx_partner_opinions_deal on partner_opinions(deal_id);
+
+-- 딜의 차별성 — 담당자가 딜마다 적는 차별점(point) · 근거(basis) · 근거 링크(url). Executive BI 딜 시트에 나온다(src/routes/diffs.js)
+create table if not exists deal_diffs (
+  id          serial primary key,
+  deal_id     integer not null references deals(id) on delete cascade,
+  point       text not null,
+  basis       text,
+  url         text,
+  user_id     integer references users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists idx_deal_diffs_deal on deal_diffs(deal_id);
+
+-- 추진 방식(오리지널 · 파트너 · 큐레이션) — 딜마다 방식별 한 줄. 줄이 없는 방식은 '검토 중'(open)으로 읽는다.
+-- 상태: open 검토 중 · lead 유력 · dropped 제외 · chosen 확정(딜마다 하나 — routes/routes.js 가 지킨다)
+create table if not exists deal_routes (
+  deal_id     integer not null references deals(id) on delete cascade,
+  route       text not null check (route in ('original','partner','curation')),
+  status      text not null default 'open' check (status in ('open','lead','dropped','chosen')),
+  reason      text,
+  user_id     integer references users(id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  primary key (deal_id, route)
+);
+-- 추진 방식 변경 이력 — 상태나 사유가 바뀔 때마다 한 줄
+create table if not exists deal_route_log (
+  id           serial primary key,
+  deal_id      integer not null references deals(id) on delete cascade,
+  route        text not null,
+  from_status  text,
+  to_status    text not null,
+  reason       text,
+  user_id      integer references users(id) on delete set null,
+  created_at   timestamptz not null default now()
+);
+create index if not exists idx_deal_route_log_deal on deal_route_log(deal_id);

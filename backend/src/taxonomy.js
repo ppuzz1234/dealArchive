@@ -129,7 +129,7 @@ export const STATUSES = [
    selected 이후와 hold 는 BI 화면에서 사람이 지정한다(manual). id는 DB에 저장되므로 바꾸지 말 것. */
 export const STAGES = [
   { id: "ideation", name: "아이디어", desc: "소싱·아이디에이션 단계의 후보 풀 (심사 기준 미달 포함)" },
-  { id: "review", name: "심사", desc: "담당자 등급 A · 다른 담당자 투표 3건 이상" },
+  { id: "review", name: "심사", desc: "최종 등급 A · 다른 담당자 투표 3건 이상" },
   { id: "selected", name: "선정", desc: "추진 대상으로 선정", manual: true },
   { id: "structuring", name: "구조화", desc: "상품 구조화·실행 준비 진행 중", manual: true },
   { id: "launched", name: "출시", desc: "상품 출시 완료", manual: true },
@@ -157,6 +157,20 @@ export const ISSUE_CATEGORIES = [
   { id: "affiliate", name: "계열사" },
   { id: "hr", name: "인사조직" },
   { id: "regulation", name: "규제" },
+];
+
+/* 추진 방식 — 모든 딜이 셋을 다 갖고 시작해 진행하면서 좁혀 간다(routes/routes.js). 단계와는 묶지 않는다.
+   reason: 그 상태로 바꿀 때 사유가 꼭 있어야 하는가 */
+export const ROUTES = [
+  { id: "original", name: "오리지널", desc: "자체적으로 만드는 상품" },
+  { id: "partner", name: "파트너", desc: "외부 파트너와 합작해 만드는 상품" },
+  { id: "curation", name: "큐레이션", desc: "외부에 있는 상품을 들여와 판매" },
+];
+export const ROUTE_STATUSES = [
+  { id: "open", name: "검토 중" },
+  { id: "lead", name: "유력" },
+  { id: "dropped", name: "제외", reason: true },
+  { id: "chosen", name: "확정", reason: true },
 ];
 
 export const gradeScore = (g) => GRADES.find((x) => x.id === g)?.score ?? null;

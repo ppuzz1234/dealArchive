@@ -180,10 +180,10 @@ export function UserPicker() {
       {editAvatar && me && createPortal(<AvatarEditor user={me} onClose={() => setEditAvatar(false)} />, document.body)}
       {open && (
         <div className="popover" role="menu">
-          <div className="muted" style={{ fontSize: 12, padding: "4px 8px" }}>누구로 작업할까요? (로그인 도입 전 임시 선택)</div>
+          <div className="muted" style={{ fontSize: 13, padding: "4px 8px" }}>누구로 작업할까요? (로그인 도입 전 임시 선택)</div>
           {users.map((u) => (
             <button key={u.id} role="menuitem" className={`item ${me?.id === u.id ? "on" : ""}`} onClick={() => { setUserId(u.id); setOpen(false); }}>
-              <Avatar name={u.name} />{u.name}<span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>딜 {u.deal_count}</span>
+              <Avatar name={u.name} />{u.name}<span className="muted" style={{ marginLeft: "auto", fontSize: 13 }}>딜 {u.deal_count}</span>
             </button>
           ))}
           <hr />

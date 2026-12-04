@@ -23,10 +23,12 @@ export default function Issues() {
   const cats = meta.issue_categories || [];
   const shown = (issues || []).filter((i) => showDone || i.status !== "done");
   // 딜 묶음 — 선정 이후 딜 전부 + (단계가 바뀌었더라도) 이슈가 남아 있는 딜. '내 딜만'이면 내가 담당하는 딜만
-  const groups = deals.filter((d) => issueDeal(d) || shown.some((i) => i.deal_id === d.id)).filter((d) => !mine || d.owner_id === userId)
-    .map((d) => ({ d, all: shown.filter((i) => i.deal_id === d.id) })).map((g) => ({ ...g, list: g.all.filter((i) => !cat || i.category === cat) }))
+  const scope = deals.filter((d) => issueDeal(d) || shown.some((i) => i.deal_id === d.id)).filter((d) => !mine || d.owner_id === userId)
+    .map((d) => ({ d, all: shown.filter((i) => i.deal_id === d.id) }));
+  // 주제 단추의 건수는 주제를 고르기 전 범위(scope)에서 센다 — 고른 주제로 걸러 낸 묶음에서 세면 다른 주제의 숫자가 줄거나 사라진다
+  const inGroups = scope.flatMap((g) => g.all);
+  const groups = scope.map((g) => ({ ...g, list: g.all.filter((i) => !cat || i.category === cat) }))
     .filter((g) => !cat || g.list.length).sort((a, b) => b.all.length - a.all.length);
-  const inGroups = groups.flatMap((g) => g.all);
   const orphans = shown.filter((i) => !i.deal_id && (!cat || i.category === cat)); // 딜이 지워져 남은 이슈
   const stageName = (d) => meta.stages?.find((s) => s.id === stageOf(d))?.name || "";
   const edit = (issue) => setForm({ issue });

@@ -1,5 +1,6 @@
 /* 관리자 — 일정 관리. 달력에서 딜소싱 마감일 · 심사일을 지정/수정/취소한다.
    (로그인 도입 전이라 담당자를 선택한 누구나 사용할 수 있다) */
+import DateInput from "../components/DateInput.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
@@ -169,9 +170,9 @@ export default function Admin() {
             <b>{SCHEDULE_KINDS[e.kind]}</b><span className="muted">{fmtMD(e.date)}</span>
             <span className={`dday ${n >= 0 && n <= 1 ? "urgent" : ""}`} style={{ marginLeft: "auto" }}>{fmtDday(n)}</span>
           </div>
-          {e.note && <div className="muted" style={{ fontSize: 12 }}>{e.note}</div>}
+          {e.note && <div className="muted" style={{ fontSize: 13 }}>{e.note}</div>}
           {miss && n >= 0 && (
-            <div style={{ fontSize: 12, marginTop: 2 }}>
+            <div style={{ fontSize: 13, marginTop: 2 }}>
               {miss.length === 0
                 ? <span className="muted">전원 등록 완료 ({users.length}명)</span>
                 : <><span className="muted">미등록 {miss.length}/{users.length}명 · </span>{miss.map((u) => u.name).join(", ")}</>}
@@ -259,7 +260,7 @@ export default function Admin() {
             </div>
             <div className="field full">
               <label htmlFor="sched-date">날짜</label>
-              <input id="sched-date" type="date" value={edit.date} onChange={(e) => setEdit((x) => ({ ...x, date: e.target.value }))} required />
+              <DateInput id="sched-date" value={edit.date} onChange={(e) => setEdit((x) => ({ ...x, date: e.target.value }))} required />
             </div>
             <div className="field full">
               <label htmlFor="sched-note">메모 (선택)</label>

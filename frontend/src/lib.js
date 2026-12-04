@@ -108,6 +108,21 @@ export const matchesSearch = (d, q) => {
 export const STAGE_REVIEW_GRADE = "A", STAGE_REVIEW_MIN_PEERS = 3;
 export const stageOf = (d) => d.stage || (d.owner_grade === STAGE_REVIEW_GRADE && (d.peer_votes ?? 0) >= STAGE_REVIEW_MIN_PEERS ? "review" : "ideation");
 /* 종합 점수 — 6대 지표 평균(1~5). 지표가 하나도 없으면 null */
+/* 추진 방식(오리지널 · 파트너 · 큐레이션) — 딜 목록의 routes 는 { 방식: 상태 }, 없는 방식은 검토 중(open) */
+export const routeStatus = (d, id) => d?.routes?.[id] || "open";
+/* 한 줄 요약 — "파트너 확정" · "오리지널 · 파트너 검토 중" · 모두 제외했으면 "모두 제외" */
+export const routeText = (meta, d) => {
+  const rs = meta?.routes || [];
+  const chosen = rs.find((r) => routeStatus(d, r.id) === "chosen");
+  if (chosen) return `${chosen.name} 확정`;
+  const alive = rs.filter((r) => routeStatus(d, r.id) !== "dropped");
+  if (!alive.length) return rs.length ? "모두 제외" : "";
+  return `${alive.map((r) => r.name + (routeStatus(d, r.id) === "lead" ? "(유력)" : "")).join(" · ")} 검토 중`;
+};
+/* 아카이브 필터 — 방식 id: 그 방식이 아직 살아 있는(제외하지 않은) 딜 · decided: 확정한 딜 · undecided: 아직 확정하지 않은 딜 */
+export const matchesRoute = (d, f) => !f || (f === "decided" ? Object.values(d.routes || {}).includes("chosen")
+  : f === "undecided" ? !Object.values(d.routes || {}).includes("chosen") : routeStatus(d, f) !== "dropped");
+
 export const scoreOf = (d, meta) => avg(meta.metrics.map((m) => d.metrics?.[m.id]).filter((v) => v != null));
 /* 우선순위 매트릭스의 두 축 — 6대 지표를 셋씩 묶은 평균 */
 export const ATTRACT_IDS = ["return", "appeal", "synergy"];        // 매력도: 기대수익 · 고객매력도 · 그룹 시너지

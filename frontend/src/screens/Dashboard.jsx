@@ -119,7 +119,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        <Kpi label="합의 A등급" value={view.aCount} meta="투표 평균 3.5 이상" />
+        <Kpi label="심사 A등급" value={view.aCount} meta="투표 평균 3.5 이상" />
         <Kpi label="심사중" value={view.review.length} meta={<Link to="/review">심사 보드 →</Link>} />
         <Kpi label="내 투표 대기" value={view.pending} meta={!userId ? "담당자 선택 필요" : view.pending ? "심사중 딜 중 미투표" : "모두 투표했습니다"} />
         <Kpi label="미답변 질문" value={view.openQ} meta={view.openQ ? "담당자 답변 대기" : "답변 대기 없음"} />
@@ -134,12 +134,12 @@ export default function Dashboard() {
           title={byNeedView ? "니즈별 딜 맵" : "분류별 딜 맵"}
           legend={<GradeLegend />}
           right={viewBtns}
-          table={{ columns: [byNeedView ? "고객 니즈" : "대분류", "딜 수", "담당자 등급 평균"], rows: mapGroups.map((x) => [x.name, x.list.length, mapGrade(x.id)]) }}
+          table={{ columns: [byNeedView ? "고객 니즈" : "대분류", "딜 수", "최종 등급 평균"], rows: mapGroups.map((x) => [x.name, x.list.length, mapGrade(x.id)]) }}
         >
           {mapGrades ? (
             <Treemap
               height={330}
-              gradeLabel="담당자 등급 평균"
+              gradeLabel="최종 등급 평균"
               onSelect={(t) => mapGroups.find((g) => g.id === t.key)?.go()}
               items={mapGroups.map((x) => {
                 const g = mapGrades[x.id] || null;
@@ -147,7 +147,7 @@ export default function Dashboard() {
                   key: x.id, label: x.name, value: x.list.length, grade: g,
                   sub: `${x.list.length}건 · 평균 ${g || "-"}`,
                   subShort: g ? `평균 ${g}` : "미평가",
-                  tooltip: <TT title={x.name} rows={[["딜 수", `${x.list.length}건`], ["담당자 등급 평균", g || "미평가"], x.extra]} />,
+                  tooltip: <TT title={x.name} rows={[["딜 수", `${x.list.length}건`], ["최종 등급 평균", g || "미평가"], x.extra]} />,
                 };
               })}
             />
@@ -162,7 +162,7 @@ export default function Dashboard() {
         {/* 가치 관점에서는 옆으로 접혀 사라진다(폭 0 · 숨김) — 상품·전략 관점으로 돌아오면 다시 펼쳐진다 */}
         <div className="dash-map-side" aria-hidden={valueView || undefined}>
         <ChartCard
-          title="분류별 등급 분포" hint="딜별 합의 등급 기준"
+          title="분류별 등급 분포" hint="딜별 심사 등급 기준"
           legend={<GradeLegend />}
           table={{ columns: ["대분류", "A", "B+", "B", "C", "미평가"], rows: view.byCat.map((x) => [x.c.name, x.counts.A, x.counts["B+"], x.counts.B, x.counts.C, x.counts.none]) }}
         >
@@ -187,7 +187,7 @@ export default function Dashboard() {
             {view.top.map((d) => (
               <Link key={d.id} to={`/deals/${d.id}`} className="act" style={{ alignItems: "center" }}>
                 <Grade g={consensus(d)} />
-                <div style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{d.name}</div><div className="muted" style={{ fontSize: 12 }}>{d.owner_name} · {d.vote_count}표</div></div>
+                <div style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{d.name}</div><div className="muted" style={{ fontSize: 13 }}>{d.owner_name} · {d.vote_count}표</div></div>
                 <span className="t">{d.avg_score.toFixed(2)}</span>
               </Link>
             ))}
