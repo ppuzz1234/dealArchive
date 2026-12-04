@@ -52,7 +52,7 @@ export default function Issues() {
       </div>
 
       {issues === false ? <div className="card"><Empty title="이슈를 불러오지 못했습니다">API 서버를 최신 버전으로 다시 시작해 주세요</Empty></div>
-        : groups.length === 0 && orphans.length === 0 ? <div className="card"><Empty title={cat ? "이 주제의 이슈가 없습니다" : mine ? "내가 담당하는 선정된 딜이 없습니다" : "선정된 딜이 없습니다"}>이슈는 선정 이후 단계의 딜에 올립니다. 단계는 대시보드2 의 딜 세부 패널에서 지정합니다.</Empty></div> : (
+        : groups.length === 0 && orphans.length === 0 ? <div className="card"><Empty title={cat ? "이 주제의 이슈가 없습니다" : mine ? "내가 담당하는 선정된 딜이 없습니다" : "선정된 딜이 없습니다"}>이슈는 선정 이후 단계의 딜에 올립니다. 단계는 대시보드 딜 맵(가치관점)에서 딜을 누르면 열리는 세부 패널에서 지정합니다.</Empty></div> : (
           <div className="isu-groups">
             {groups.map(({ d, list }) => (
               <section key={d.id} className="card isu-group">

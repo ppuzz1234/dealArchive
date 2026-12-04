@@ -26,7 +26,7 @@ export default function Dashboard() {
   const dealId = Number(sp.get("deal")) || null;
   const setDeal = (id, replace) => { const n = new URLSearchParams(sp); if (id) n.set("deal", String(id)); else n.delete("deal"); setSp(n, { replace }); };
   const flowOrder = useRef(null); // 리본에 놓인 딜 순서(위 → 아래) — 패널의 이전·다음 딜
-  const [mapBy, setMapBy] = useState(dealId ? "value" : "product");
+  const [mapBy, setMapBy] = useState(dealId ? "value" : "need"); // 처음은 전략관점(175번)
   const [needGrades, setNeedGrades] = useState(null);
   useEffect(() => { if (mapBy === "need") api.ownerGrades("need").then(setNeedGrades).catch(() => setNeedGrades((x) => x || false)); }, [deals, mapBy]);
 

@@ -40,7 +40,7 @@ const STEPS = [
   },
   {
     path: "/deals",
-    targets: [".nav a:nth-of-type(-n+4)"],   // 대시보드 · 대시보드2 · Executive BI · 딜 아카이브
+    targets: ['.nav a[href="/"], .nav a[href="/bi"], .nav a[href="/exec"], .nav a[href="/deals"]'],   // 대시보드 · (대시보드2) · Executive BI · 딜 아카이브 — 유형에 따라 보이는 것만
     title: "딜 · 상품 현황 보기",
     body: "다양한 방식으로 딜&상품 정보와 현황을 파악할 수 있습니다.",
   },

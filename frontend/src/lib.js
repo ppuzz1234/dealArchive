@@ -128,3 +128,16 @@ export const scoreOf = (d, meta) => avg(meta.metrics.map((m) => d.metrics?.[m.id
 export const ATTRACT_IDS = ["return", "appeal", "synergy"];        // 매력도: 기대수익 · 고객매력도 · 그룹 시너지
 export const EASE_IDS = ["stability", "liquidity", "feasibility"]; // 실행 용이성: 안정성 · 유동성 · 실행가능성
 export const groupScore = (d, ids) => { const v = ids.map((id) => d.metrics?.[id]); return v.every((x) => x != null) ? avg(v) : null; };
+
+/* ---------- 사용자 유형별 메뉴(요청 174번) ----------
+   관리자: 모든 메뉴. 경영진: Executive BI 와 거기서 열리는 화면(딜 상세)만. 그 밖(담당자 · 사용자를 고르지 않은 상태): 대시보드2 · 글로벌 딜 피드 · 담당자를 숨긴다.
+   로그인이 없어 접근을 막는 장치는 아니다 — 화면을 정리하는 용도. 사이드바(Shell)와 Executive BI 의 '나가기'가 같이 쓴다 */
+export const roleOf = (me) => (me?.is_admin ? "admin" : me?.is_exec ? "exec" : "staff");
+export const homeOf = (me) => (roleOf(me) === "exec" ? "/exec" : "/");
+const STAFF_HIDDEN = ["/bi", "/feed", "/people"];
+export function canOpen(me, path) {
+  const role = roleOf(me);
+  if (role === "admin") return true;
+  if (role === "exec") return path === "/exec" || /^\/deals\/\d+\/?$/.test(path);
+  return !STAFF_HIDDEN.some((p) => path === p || path.startsWith(p + "/"));
+}

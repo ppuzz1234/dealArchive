@@ -12,7 +12,7 @@ import Select from "./Select.jsx";
 import { Avatar, Icon, Modal } from "./ui.jsx";
 
 export const issueCatName = (meta, id) => meta?.issue_categories?.find((c) => c.id === id)?.name || id;
-/* 기한 표시 — "12.9 (수) · D-7" */
+/* 목표일 표시 — "12.9 (수) · D-7" */
 export const dueText = (ymd) => (ymd ? `${fmtMD(ymd)} · ${fmtDday(ddayOf(ymd))}` : "");
 
 /* 이슈를 올리는 딜 — 선정 이후 단계 */
@@ -74,7 +74,7 @@ export function IssueForm({ issue, deal, onClose, onSaved }) {
         <textarea id="isu-ask" rows={2} value={f.ask} onChange={set("ask")} maxLength={1000} placeholder="결정 · 지원 · 조율이 필요한 것(선택)" />
       </div>
       <div className="field">
-        <label htmlFor="isu-due">기한 · 예정일</label>
+        <label htmlFor="isu-due">목표일</label>
         <DateInput id="isu-due" value={f.due_on} onChange={set("due_on")} style={{ width: 200 }} />
       </div>
     </Modal>
@@ -295,7 +295,7 @@ export function IssueItem({ issue: i, onChange, onEdit }) {
         <span className="isu-cat">{issueCatName(meta, i.category)}</span>
         <h4>{i.title}</h4>
         <IssueState issue={i} />
-        {i.due_on && <span className={`chip ${late ? "accent" : ""}`}>{dueText(i.due_on)}</span>}
+        {i.due_on && <span className={`chip ${late ? "accent" : ""}`} title="목표일">목표일 {dueText(i.due_on)}</span>}
         {mine && (
           <span className="isu-acts">
             <button type="button" className="btn ghost sm" onClick={() => setStatus(i.status === "done" ? "open" : "done")}>{i.status === "done" ? "다시 진행" : "완료 처리"}</button>

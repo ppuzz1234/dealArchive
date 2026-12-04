@@ -108,7 +108,7 @@ export function StageLog({ deal, stages, onChange }) {
         <span className="hint">단계별 의사결정·주요 사항 · {notes.length}건</span>
       </div>
       <div className="card-body">
-        <p className="sn-hint">지금 단계는 <b>{stages.find((s) => s.id === current)?.name}</b>입니다. 단계는 대시보드2 화면의 딜 세부 패널에서 바꿉니다.</p>
+        <p className="sn-hint">지금 단계는 <b>{stages.find((s) => s.id === current)?.name}</b>입니다. 단계는 대시보드 딜 맵(가치관점)에서 딜을 누르면 열리는 세부 패널에서 바꿉니다.</p>
 
         <ol className="sn-list full">
           {groups.map((g) => (

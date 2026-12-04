@@ -1,16 +1,16 @@
 /* 앱 셸 — 사이드바 내비 · 상단 검색 · 담당자 선택(로그인 전 단계) · 테마 */
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { SCHEDULE_KINDS, ddayOf, fmtDday, fmtMD, parseYmd, sourcingNudge, upcomingEvent } from "../lib.js";
+import { SCHEDULE_KINDS, canOpen, ddayOf, fmtDday, fmtMD, homeOf, parseYmd, roleOf, sourcingNudge, upcomingEvent } from "../lib.js";
 import { Avatar, Icon } from "./ui.jsx";
 import { createPortal } from "react-dom";
 import AvatarEditor from "./AvatarEditor.jsx";
 import Tutorial from "./Tutorial.jsx";
 
 export default function Shell() {
-  const { deals, schedule, me, userId } = useApp();
+  const { deals, schedule, me, userId, users } = useApp();
   const [open, setOpen] = useState(false);
   // 데스크톱: 사이드바 접기(아이콘만) — 브라우저에 기억해 둔다
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; } });
@@ -28,6 +28,14 @@ export default function Shell() {
   const pending = userId ? review.filter((d) => !d.my_grade).length : 0;
   const nudge = sourcingNudge(schedule, userId);
 
+  /* 사용자 유형별 메뉴 — 볼 수 없는 메뉴는 숨기고, 묶음 안의 메뉴가 모두 숨겨지면 묶음 이름도 숨긴다.
+     숨긴 화면의 주소로 들어오면 그 유형의 첫 화면으로 보낸다(사용자 목록이 도착하기 전에는 판단하지 않는다) */
+  const role = roleOf(me), home = homeOf(me);
+  const can = (path) => canOpen(me, path);
+  const group = (label, ...items) => { const shown = items.filter(Boolean); return shown.length ? <>{label && <div className="nav-label"><span>{label}</span></div>}{shown}</> : null; };
+  const known = !userId || users.length > 0;
+  if (known && !canOpen(me, loc.pathname)) return <Navigate to={home} replace />;
+
   return (
     <div className={`shell ${collapsed ? "collapsed" : ""}`}>
       <aside className={`sidebar ${open ? "open" : ""}`}>
@@ -36,32 +44,33 @@ export default function Shell() {
             aria-label={collapsed ? "메뉴 펼치기" : "메뉴 접기"} title={collapsed ? "메뉴 펼치기" : "메뉴 접기"}>
             <Icon name="menu" width={20} />
           </button>
-          <Link to="/" className="brand" aria-label="DealArchive 대시보드 홈">
+          <Link to={home} className="brand" aria-label="DealArchive 홈">
             <div className="brand-mark">딜</div>
             <div className="brand-text"><div className="brand-name">DealArchive</div><div className="brand-sub">PLUS 딜소싱</div></div>
           </Link>
         </div>
         <nav className="nav" aria-label="주 메뉴">
-          <NavItem to="/" end icon="dash" label="대시보드" />
-          <NavItem to="/bi" icon="bi" label="대시보드2" />
-          <NavItem to="/exec" icon="exec" label="Executive BI" />
-          <NavItem to="/deals" icon="archive" label="딜 아카이브"><span className="count">{deals?.length ?? "–"}</span></NavItem>
-          <div className="nav-label"><span>신규 딜 심사</span></div>
-          <NavItem to="/review" icon="vote" label="심사 보드" className={pending > 0 ? "alert" : ""}
-            title={pending > 0 ? `심사 보드 · 내 투표 대기 ${pending}건` : undefined}>
-            {pending > 0 && <span className="count" title="내 투표 대기">{pending}</span>}
-          </NavItem>
-          <NavItem to="/new" icon="plus" label="딜 등록" className={nudge ? "nudge alert" : ""}
-            title={nudge ? `딜소싱 마감 ${fmtMD(nudge.date)}: 이번 회차에 아직 딜을 등록하지 않았습니다` : undefined}>
-            {nudge && <span className="dday urgent">{fmtDday(nudge.dday)}</span>}
-          </NavItem>
-          <div className="nav-label"><span>경영진 보고</span></div>
-          <NavItem to="/issues" icon="msg" label="이슈 보고" />
-          <div className="nav-label"><span>인사이트</span></div>
-          <NavItem to="/feed" icon="globe" label="글로벌 딜 피드" />
-          <NavItem to="/people" icon="users" label="담당자" />
-          <div className="nav-label"><span>관리</span></div>
-          <NavItem to="/admin" icon="cal" label="관리자 · 일정" />
+          {group(null,
+            can("/") && <NavItem key="/" to="/" end icon="dash" label="대시보드" />,
+            can("/bi") && <NavItem key="/bi" to="/bi" icon="bi" label="대시보드2" />,
+            can("/exec") && <NavItem key="/exec" to="/exec" icon="exec" label="Executive BI" />,
+            can("/deals") && <NavItem key="/deals" to="/deals" icon="archive" label="딜 아카이브"><span className="count">{deals?.length ?? "–"}</span></NavItem>)}
+          {group("신규 딜 심사",
+            can("/review") && (
+              <NavItem key="/review" to="/review" icon="vote" label="심사 보드" className={pending > 0 ? "alert" : ""}
+                title={pending > 0 ? `심사 보드 · 내 투표 대기 ${pending}건` : undefined}>
+                {pending > 0 && <span className="count" title="내 투표 대기">{pending}</span>}
+              </NavItem>),
+            can("/new") && (
+              <NavItem key="/new" to="/new" icon="plus" label="딜 등록" className={nudge ? "nudge alert" : ""}
+                title={nudge ? `딜소싱 마감 ${fmtMD(nudge.date)}: 이번 회차에 아직 딜을 등록하지 않았습니다` : undefined}>
+                {nudge && <span className="dday urgent">{fmtDday(nudge.dday)}</span>}
+              </NavItem>))}
+          {group("경영진 보고", can("/issues") && <NavItem key="/issues" to="/issues" icon="msg" label="이슈 보고" />)}
+          {group("인사이트",
+            can("/feed") && <NavItem key="/feed" to="/feed" icon="globe" label="글로벌 딜 피드" />,
+            can("/people") && <NavItem key="/people" to="/people" icon="users" label="담당자" />)}
+          {group("관리", can("/admin") && <NavItem key="/admin" to="/admin" icon="cal" label="관리자 · 일정" />)}
         </nav>
         <div className="side-sched" aria-label="다가오는 일정">
           <h6>다가오는 일정</h6>
@@ -71,7 +80,7 @@ export default function Shell() {
             const d = e ? parseYmd(e.date) : null;
             const hot = e && n <= 1;
             return (
-              <Link to="/admin" key={kind} className="sched-row"
+              <Link to={can("/admin") ? "/admin" : home} key={kind} className="sched-row"
                 title={[label, e ? `${fmtMD(e.date)} (${fmtDday(n)})` : "미정", e?.note].filter(Boolean).join(" · ")}>
                 <span className={`cal-chip ${hot ? "hot" : ""}`} aria-hidden="true">
                   {d ? <><small>{d.getMonth() + 1}월</small><b>{d.getDate()}</b></> : <b>–</b>}
@@ -88,10 +97,10 @@ export default function Shell() {
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <div className="main">
-        <Topbar onMenu={() => setOpen(true)} />
+        <Topbar onMenu={() => setOpen(true)} search={can("/deals")} />
         <main className="content"><Outlet /></main>
       </div>
-      <Tutorial />{/* 키보드 T — 딜 등록 튜토리얼 */}
+      {role !== "exec" && <Tutorial />}{/* 키보드 T — 딜 등록 튜토리얼. 경영진에게는 해당 메뉴가 없어 띄우지 않는다 */}
     </div>
   );
 }
@@ -109,7 +118,7 @@ function NavItem({ to, end, icon, label, className = "", title, children }) {
 const COLLAPSE_KEY = "da.sidebar.collapsed";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
-function Topbar({ onMenu }) {
+function Topbar({ onMenu, search: showSearch = true }) {
   const nav = useNavigate();
   const loc = useLocation();
   const [q, setQ] = useState("");
@@ -129,10 +138,12 @@ function Topbar({ onMenu }) {
   return (
     <header className="topbar">
       <button className="btn ghost sm menu-btn" onClick={onMenu} aria-label="메뉴 열기"><Icon name="menu" /></button>
-      <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); search(q); }}>
-        <Icon name="search" />
-        <input type="search" placeholder="딜 이름 · 사례 · 리스크 · 담당자 검색" value={q} onChange={(e) => search(e.target.value)} aria-label="딜 검색" />
-      </form>
+      {showSearch && (
+        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); search(q); }}>
+          <Icon name="search" />
+          <input type="search" placeholder="딜 이름 · 사례 · 리스크 · 담당자 검색" value={q} onChange={(e) => search(e.target.value)} aria-label="딜 검색" />
+        </form>
+      )}
       <div className="spacer" />
       <button className="btn ghost sm" onClick={() => setTheme(isDark ? "light" : "dark")} aria-label={isDark ? "라이트 모드" : "다크 모드"}>
         <Icon name={isDark ? "sun" : "moon"} />

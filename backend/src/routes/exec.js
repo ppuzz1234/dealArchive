@@ -71,7 +71,7 @@ async function fields(body, userId = null) {
   if (title.length > 120) throw new HttpError(400, "제목은 120자까지 쓸 수 있습니다");
   if (text.length > 4000 || (ask && ask.length > 1000)) throw new HttpError(400, "내용이 너무 깁니다");
   const due = clean(body?.due_on);
-  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new HttpError(400, "날짜 형식이 올바르지 않습니다");
+  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new HttpError(400, "목표일의 날짜 형식이 올바르지 않습니다");
   if (!body?.deal_id) throw new HttpError(400, "어느 딜의 이슈인지 골라 주세요");
   const dealId = idOf(body.deal_id);
   const deal = (await query("select owner_id from deals where id = $1", [dealId])).rows[0];

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { catName, fmtDate } from "../lib.js";
-import { Empty, Grade, Loading } from "../components/ui.jsx";
+import { Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 
 export default function Review() {
   const { meta, deals, users, userId } = useApp();
@@ -62,11 +62,11 @@ export default function Review() {
                 <div style={{ height: 8, borderRadius: 99, background: "var(--s1)", width: `${Math.min(100, (d.vote_count / voters) * 100)}%` }} />
               </div>
             </div>
-            {/* 내 투표 — 했으면 내 등급을 크게, 아직이면 테두리로 눈에 띄게 하고 '투표하기'(딜 상세의 등급 투표로 간다) */}
+            {/* 내 투표 — 했으면 내 등급을 크게, 아직이면 강조색 테두리의 '투표하기' 단추 하나(딜 상세의 등급 투표로 간다) */}
             <div className="rv-mine">
               {d.my_grade ? <><Grade g={d.my_grade} lg title="내 투표" /><span className="done">투표 완료</span></>
                 : d.status !== "review" ? <span className="muted">-</span>
-                : userId ? <button type="button" className="btn primary sm" onClick={(e) => { e.stopPropagation(); nav(`/deals/${d.id}`); }}>투표하기</button>
+                : userId ? <button type="button" className="rv-vote" onClick={(e) => { e.stopPropagation(); nav(`/deals/${d.id}`); }}>투표하기<Icon name="chevron" /></button>
                 : <span className="muted" title="오른쪽 위에서 담당자를 선택하면 투표할 수 있습니다">담당자 선택 후 투표</span>}
             </div>
           </div>

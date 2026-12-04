@@ -2,7 +2,7 @@
    뷰 3개를 좌우로 넘긴다(터치 스와이프 · ← → 키 · 위쪽 탭):
      1 진척 현황 — 필터 · 단계별 건수 · 전략적 접근(리본). 리본이 길면 그 카드 안에서만 위아래로 움직인다
      2 우선순위 · 분류 — 우선순위 매트릭스 · 분류 드릴다운이 화면을 반씩 채운다
-     3 이슈 · 일정 — 다가오는 일정(전체 일정 + 이슈의 기한) · 주제별 건수 · 선정 이후 딜마다 한 타일, 그 안에 그 딜의 경영진 이슈
+     3 이슈 · 일정 — 다가오는 일정(전체 일정 + 이슈의 목표일) · 주제별 건수 · 선정 이후 딜마다 한 타일, 그 안에 그 딜의 경영진 이슈
        (이슈는 그 딜의 담당자가 이슈 보고 화면 screens/Issues.jsx 나 딜 상세에서 쓴다)
    이슈를 누르면 오른쪽에서 전체 내용이 열리고, 경영진으로 지정된 사람은 판단(진행 · 재검토 + 코멘트)을 남기고 담당자는 답글을 단다(이슈마다 thread) — backend routes/exec.js.
    딜을 누르면 딜 요약 패널이 열린다(진척 · 검토 필요 사항 · 리스크 · 이 딜의 경영진 이슈).
@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { ATTRACT_IDS, EASE_IDS, SCHEDULE_KINDS, avg, catName, consensus, ddayOf, fmtDate, fmtDday, fmtMD, groupScore, routeText, scoreOf, stageOf } from "../lib.js";
+import { ATTRACT_IDS, EASE_IDS, SCHEDULE_KINDS, avg, canOpen, catName, consensus, ddayOf, fmtDate, fmtDday, fmtMD, groupScore, roleOf, routeText, scoreOf, stageOf } from "../lib.js";
 import { DealDiffs } from "../components/Diffs.jsx";
 import { InternalOpinions, PartnerOpinions } from "../components/Opinions.jsx";
 import { ISSUE_STAGES, IssueState, IssueThread, dueText, issueCatName, issueState, needsExec } from "../components/Issues.jsx";
@@ -161,7 +161,7 @@ export default function ExecBI() {
     body = (
       <>
         <header className="xbi-head">
-          <button type="button" className="btn ghost xbi-exit" onClick={() => nav("/bi")} title="대시보드2 로 돌아가기"><Icon name="back" width={16} />나가기</button>
+          {roleOf(me) !== "exec" && <button type="button" className="btn ghost xbi-exit" onClick={() => nav(canOpen(me, "/bi") ? "/bi" : "/")} title={canOpen(me, "/bi") ? "대시보드2 로 돌아가기" : "대시보드로 돌아가기"}><Icon name="back" width={16} />나가기</button>}
           <div className="xbi-title"><b>Executive BI</b><span>사업 포트폴리오 {all.length}건</span></div>
           <div className="xbi-tabs" role="tablist" aria-label="화면">
             {VIEWS.map((name, i) => (
@@ -376,7 +376,7 @@ function IssueView({ issues, all, meta, schedule, onIssue, onDeal }) {
                     <span className="xd-cat">{issueCatName(meta, i.category)}</span>
                     <span className="xd-main"><b>{i.title}</b>{i.ask && <span className="ask">요청 · {i.ask}</span>}</span>
                     <span className="xd-end">
-                      {n != null && i.status !== "done" && <span className={`xd-due ${n <= 1 ? "hot" : ""}`}>{fmtDday(n)}</span>}
+                      {n != null && i.status !== "done" && <span className={`xd-due ${n <= 1 ? "hot" : ""}`} title={`목표일 ${dueText(i.due_on)}`}>{fmtDday(n)}</span>}
                       {cm > 0 && <span className="cm"><Icon name="msg" width={15} />{cm}</span>}
                       <IssueState issue={i} />
                     </span>
@@ -473,7 +473,7 @@ function IssuePanel({ issue, meta, onDeal, onBack, onChange, ...sheet }) {
         <span className="muted">{issue.user_name} · {fmtDate(issue.created_at)}</span>
       </div>
       <div className="xsh-facts">
-        {issue.due_on && <div><span>기한 · 예정일</span><b>{dueText(issue.due_on)}</b></div>}
+        {issue.due_on && <div><span>목표일</span><b>{dueText(issue.due_on)}</b></div>}
         {issue.deal_id && <div><span>관련 딜</span>{onDeal ? <button type="button" className="xi-link" onClick={() => onDeal(issue.deal_id)}>{issue.deal_name} →</button> : <b>{issue.deal_name}</b>}</div>}
       </div>
     </>
@@ -590,7 +590,7 @@ function ExecPanel({ deal, meta, issues, onIssue, pos, dir, onStep, ...sheet }) 
                   const last = [...i.feedback].reverse().find((x) => x.body);
                   return (
                     <button type="button" key={i.id} className={`xsh-tile ${st}`} onClick={() => onIssue(i.id)}>
-                      <span className="top"><span className="xd-cat">{issueCatName(meta, i.category)}</span>{n != null && <span className={`xd-due ${n <= 1 ? "hot" : ""}`}>{fmtDday(n)}</span>}<IssueState issue={i} state={st} /></span>
+                      <span className="top"><span className="xd-cat">{issueCatName(meta, i.category)}</span>{n != null && <span className={`xd-due ${n <= 1 ? "hot" : ""}`} title={`목표일 ${dueText(i.due_on)}`}>{fmtDday(n)}</span>}<IssueState issue={i} state={st} /></span>
                       <b>{i.title}</b>
                       <span className="body">{i.body}</span>
                       {i.ask && <span className="ask">요청 · {i.ask}</span>}
