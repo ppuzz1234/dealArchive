@@ -194,11 +194,11 @@ export default function DealDetail() {
             <div className="card-head"><h3>외부 파트너 의견</h3><span className="hint">심사 단계로 넘어간 딜에 대해 파트너사가 준 의견 · Executive BI 에 함께 나옵니다</span></div>
             <div className="card-body"><PartnerOpinions deal={deal} /></div>
           </section>
-          <QA deal={deal} isOwner={isOwner} onChange={refresh} />
           <Files deal={deal} isOwner={isOwner} onChange={refresh} />
         </div>
 
-        {/* 오른쪽 열(6대 지표 · 등급 투표)은 높이가 늘 같아, 왼쪽 열을 내려 읽는 동안 화면에 붙어 따라온다 */}
+        {/* 오른쪽 열(6대 지표 · 등급 투표 · Q&A)은 왼쪽 열을 내려 읽는 동안 화면에 붙어 따라온다.
+            Q&A 가 길어져 화면보다 높아지면 열의 아래 끝이 화면 아래에 닿을 때 붙는다(위의 fit) */}
         <div className="grid detail-rail" ref={rail} style={{ gap: 16, alignContent: "start" }}>
           <ChartCard
             title="6대 지표"
@@ -210,6 +210,7 @@ export default function DealDetail() {
             <div className="detail-radar"><Radar metrics={meta.metrics} series={series} size={320} spread /></div>
           </ChartCard>
           <VotePanel deal={deal} onChange={refresh} />
+          <QA deal={deal} isOwner={isOwner} onChange={refresh} />
         </div>
       </div>
 
@@ -250,28 +251,32 @@ function VotePanel({ deal, onChange }) {
   const { userId, run } = useApp();
   const mine = deal.votes.find((v) => v.user_id === userId);
   const [grade, setGrade] = useState(mine?.grade || null);
-  const [comment, setComment] = useState(mine?.comment || "");
-  useEffect(() => { setGrade(mine?.grade || null); setComment(mine?.comment || ""); }, [mine?.grade, mine?.comment, userId]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setGrade(mine?.grade || null); }, [mine?.grade, userId]);
 
-  const submit = async () => {
-    if (!grade) return;
-    if (await run(() => api.vote(deal.id, grade, comment), mine ? "투표를 수정했습니다" : "투표했습니다")) onChange();
+  /* 등급을 누르면 바로 투표된다(저장 버튼 없음). 누른 등급을 먼저 표시하고, 실패하면 원래대로 되돌린다.
+     의견 칸은 없앴다 — 예전에 남긴 의견이 있으면 등급을 바꿔도 지워지지 않게 그대로 다시 보낸다 */
+  const pick = async (g) => {
+    if (!userId || busy || g === grade) return;
+    setBusy(true);
+    setGrade(g);
+    const ok = await run(() => api.vote(deal.id, g, mine?.comment || ""), mine ? "투표를 수정했습니다" : "투표했습니다");
+    setBusy(false);
+    if (ok) onChange(); else setGrade(mine?.grade || null);
   };
   const cancel = async () => { if (await run(() => api.unvote(deal.id), "투표를 취소했습니다")) onChange(); };
 
   return (
     <section className="card">
-      <div className="card-head"><h3>등급 투표</h3><span className="hint">A · B+ · B · C 중 선택 · 1인 1표</span></div>
+      <div className="card-head">
+        <h3>등급 투표</h3><span className="hint">등급을 누르면 바로 반영 · 1인 1표</span>
+        {mine && <div className="right"><button className="btn ghost sm" onClick={cancel} disabled={busy}>투표 취소</button></div>}
+      </div>
       <div className="card-body">
         <div className="vote-grades" role="radiogroup" aria-label="등급 선택">
           {GRADE_IDS.map((g) => (
-            <button key={g} role="radio" aria-checked={grade === g} className={grade === g ? "on" : ""} onClick={() => setGrade(g)}>{g}</button>
+            <button key={g} role="radio" aria-checked={grade === g} className={grade === g ? "on" : ""} disabled={!userId} onClick={() => pick(g)}>{g}</button>
           ))}
-        </div>
-        <textarea className="mt-8" rows={2} style={{ width: "100%" }} placeholder="의견 (선택) — 등급을 준 이유" value={comment} onChange={(e) => setComment(e.target.value)} />
-        <div className="row mt-8" style={{ justifyContent: "flex-end" }}>
-          {mine && <button className="btn ghost sm" onClick={cancel}>투표 취소</button>}
-          <button className="btn primary sm" disabled={!grade || !userId} onClick={submit}>{mine ? "투표 수정" : "투표하기"}</button>
         </div>
         {!userId && <p className="muted mt-8" style={{ fontSize: 13 }}>오른쪽 위에서 담당자를 선택하면 투표할 수 있습니다.</p>}
 

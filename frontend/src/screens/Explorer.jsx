@@ -1,13 +1,14 @@
 /* 딜 아카이브 탐색기 — 대분류 › 소분류 › 개별 딜 드릴다운.
    왼쪽 고정 패널: 분류 맵(타일을 눌러 하위로) + 현재 범위의 6대 지표 평균 / 오른쪽: 가로형 딜 목록.
-   상태는 URL 쿼리(cat, sub, q, grade, region, owner, status, view, sort)에 두어 공유·뒤로가기가 그대로 동작한다. */
+   상태는 URL 쿼리(cat, sub, q, grade, region, owner, status, route, need, view, sort)에 두어 공유·뒤로가기가 그대로 동작한다. */
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
-import { GRADE_IDS, consensus, matchesRoute, matchesSearch, metricAverages, scoreToGrade, avg } from "../lib.js";
+import { GRADE_IDS, matchesRoute, matchesSearch, metricAverages, scoreToGrade, avg } from "../lib.js";
 import { GradeLegend, Radar, TT, Treemap } from "../components/charts.jsx";
 import { DealRow, Empty, Icon, Loading } from "../components/ui.jsx";
 import Select from "../components/Select.jsx";
+import { NEED_NONE, needsOf } from "../needs.js";
 import SheetTable from "../components/SheetTable.jsx";
 
 const SORTS = {
@@ -16,6 +17,13 @@ const SORTS = {
   name: { name: "이름순", fn: (a, b) => a.name.localeCompare(b.name, "ko") },
   no: { name: "번호순", fn: (a, b) => (a.no ?? 1e9) - (b.no ?? 1e9) || a.id - b.id },
 };
+
+/* 등급 필터 = 담당자 등급 기준. 아직 공개되지 않은 등급은 값을 받지 못하므로 어느 등급에도 걸리지 않고 '비공개'로만 찾는다 */
+const matchesGrade = (d, g) => !g
+  || (g === "hidden" ? d.self_hidden : g === "none" ? !d.owner_grade && !d.self_hidden : d.owner_grade === g);
+
+/* 고객 니즈 필터 = 주 접점 니즈(첫 번째) 기준 — 대시보드 전략관점 딜 맵의 타일과 같은 묶음. 'none' 은 니즈 미지정 */
+const matchesNeed = (d, need, defs) => !need || (needsOf(d, defs || [])[0] || NEED_NONE.id) === need;
 
 export default function Explorer() {
   const { meta, deals, users } = useApp();
@@ -33,12 +41,13 @@ export default function Explorer() {
   // 분류 외 필터를 먼저 적용 → 트리·차트 카운트도 필터를 반영
   const filtered = useMemo(() => (deals || []).filter((d) =>
     matchesSearch(d, p.q) &&
-    (!p.grade || (p.grade === "none" ? !consensus(d) : consensus(d) === p.grade)) &&
+    matchesGrade(d, p.grade) &&
     (!p.region || d.region === p.region) &&
     (!p.owner || d.owner_name === p.owner) &&
     (!p.status || d.status === p.status) &&
-    matchesRoute(d, p.route)
-  ), [deals, p.q, p.grade, p.region, p.owner, p.status, p.route]);
+    matchesRoute(d, p.route) &&
+    matchesNeed(d, p.need, meta?.needs)
+  ), [deals, meta, p.q, p.grade, p.region, p.owner, p.status, p.route, p.need]);
 
   if (!meta || !deals) return <Loading />;
 
@@ -46,7 +55,7 @@ export default function Explorer() {
   const sub = cat?.subs.find((s) => s.id === p.sub);
   const inScope = filtered.filter((d) => (!cat || d.category === cat.id) && (!sub || d.subcategory === sub.id));
   const list = [...inScope].sort(SORTS[sort].fn);
-  const activeFilters = ["q", "grade", "region", "owner", "status", "route"].filter((k) => p[k]);
+  const activeFilters = ["q", "grade", "region", "owner", "status", "route", "need"].filter((k) => p[k]);
 
   return (
     <>
@@ -80,10 +89,11 @@ export default function Explorer() {
               </Select>
             )}
             <input type="search" placeholder="검색" value={p.q || ""} onChange={(e) => set({ q: e.target.value })} aria-label="검색" style={{ width: 200 }} />
-            <Select value={p.grade || ""} onChange={(e) => set({ grade: e.target.value })} aria-label="심사 등급">
-              <option value="">심사 등급 전체</option>
+            <Select value={p.grade || ""} onChange={(e) => set({ grade: e.target.value })} aria-label="담당자 등급">
+              <option value="">담당자 등급 전체</option>
               {GRADE_IDS.map((g) => <option key={g} value={g}>{g}</option>)}
               <option value="none">미평가</option>
+              <option value="hidden">비공개(?)</option>
             </Select>
             <Select value={p.region || ""} onChange={(e) => set({ region: e.target.value })} aria-label="지역">
               <option value="">지역 전체</option>
@@ -103,6 +113,13 @@ export default function Explorer() {
               <option value="decided">방식 확정</option>
               <option value="undecided">방식 미확정</option>
             </Select>
+            {meta.needs && (
+              <Select value={p.need || ""} onChange={(e) => set({ need: e.target.value })} aria-label="고객 니즈">
+                <option value="">고객 니즈 전체</option>
+                {meta.needs.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+                <option value={NEED_NONE.id}>{NEED_NONE.name}</option>
+              </Select>
+            )}
             <Select value={sort} onChange={(e) => set({ sort: e.target.value === "score" ? "" : e.target.value })} aria-label="정렬">
               {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.name}</option>)}
             </Select>

@@ -123,9 +123,10 @@ function DealFormBody() {
       overview: !!f.summary,
       cases: !!(f.cases_overseas || f.cases_domestic || f.target_return),
       risk: !!f.risks,
-      eval: meta.metrics.every((m) => f.metrics[m.id]),
+      // 평가 = 6대 지표 전부 + 내 등급(TBD 도 고른 것으로 본다). 수정 화면에는 등급 칸이 없어 지표만 본다
+      eval: meta.metrics.every((m) => f.metrics[m.id]) && (isEdit || !!f.grade),
     };
-  }, [f, meta]);
+  }, [f, meta, isEdit]);
 
   if (!meta || !f) return <Loading />;
 
@@ -146,7 +147,7 @@ function DealFormBody() {
       tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
       metrics: f.metrics,
       plan: f.plan, slides: f.plan ? f.slides : null,
-      ...(!isEdit && f.grade ? { grade: f.grade } : {}),
+      ...(!isEdit && GRADE_IDS.includes(f.grade) ? { grade: f.grade } : {}), // TBD 는 등급 없이(투표 없이) 등록
     };
     setSaving(true);
     const out = await run(async () => {
@@ -389,9 +390,12 @@ function DealFormBody() {
             </div>
             <div className="fields mt-16">
               {!isEdit && (
-                <Field label="내 등급" help="등록자 본인의 첫 투표로 기록됩니다 (선택)">
-                  <div className="seg" role="radiogroup" aria-label="내 등급">
-                    {GRADE_IDS.map((g) => <button type="button" key={g} className={f.grade === g ? "on" : ""} onClick={() => setF((x) => ({ ...x, grade: x.grade === g ? "" : g }))}>{g}</button>)}
+                <Field label="내 등급" help="등록자 본인의 첫 투표로 기록됩니다 · TBD 는 등급을 정하지 않고 등록">
+                  <div className="grade-pick" role="radiogroup" aria-label="내 등급">
+                    {[...GRADE_IDS, "TBD"].map((g) => (
+                      <button type="button" key={g} role="radio" aria-checked={f.grade === g} className={f.grade === g ? "on" : ""}
+                        onClick={() => setF((x) => ({ ...x, grade: x.grade === g ? "" : g }))}>{g}</button>
+                    ))}
                   </div>
                 </Field>
               )}

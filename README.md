@@ -29,7 +29,8 @@ React(Vite) 프론트엔드 + Node.js(Express) API 모노레포. DB는 로컬에
   다른 사람에게는 '?'로 표시됩니다(API가 값 자체를 내려보내지 않음). 6대 지표 육각형은 항상 공개됩니다. 그동안 심사 등급·투표 수는 담당자 표를 뺀 값입니다.
   **아카이브(마감)에 들어간 딜은 투표 수와 관계없이 최종 등급을 모두에게 공개**합니다 — 시트에서 옮긴 34건은 이미 심사가 끝난 딜이고 시트의 '우선순위'가 담당자가 정한 등급이기 때문입니다.
   그래서 심사중 ↔ 아카이브 상태 변경은 딜 담당자만 할 수 있습니다. 아카이브 딜에도 투표는 계속할 수 있습니다.
-  단, 대시보드 '분류별 딜 맵'의 색은 **비공개 등급까지 포함한** 대분류별 최종 등급 평균입니다(API는 평균 등급만 내려보냄). 최종 등급이 1건뿐인 대분류는 그 딜의 등급이 드러납니다. 기준 인원은 [backend/src/lib/visibility.js](backend/src/lib/visibility.js)
+  단, 대시보드 '분류별 딜 맵'의 색은 **비공개 등급까지 포함한** 대분류별 최종 등급 평균입니다(API는 평균 등급만 내려보냄). 최종 등급이 1건뿐인 대분류는 그 딜의 등급이 드러납니다.
+  대시보드의 A등급 수 · 등급 분포 · 분류별 등급 분포도 투표 평균이 아니라 **담당자 등급(최종 등급) 기준**이고(시트의 등급과 같은 수), 비공개 등급을 건수에 포함합니다 — 서버가 건수만 내려보냅니다. 기준 인원은 [backend/src/lib/visibility.js](backend/src/lib/visibility.js)
 - **유사 딜**: 같은 소분류/대분류 + 6대 지표 거리 + 지역 + 비히클 가중합 ([backend/src/lib/similarity.js](backend/src/lib/similarity.js))
 - **대시보드2** (`/bi`, 예전 이름 Business Intelligence): 경영진용 종합 뷰. 단계별 건수 · 파이프라인 맵(대분류 × 단계, 점 하나 = 1건) · 우선순위 매트릭스 · 분류 드릴다운 · 6대 지표 닷 플롯 · 담당자별 단계 · 개별 건 목록.
 - **Executive BI** (`/exec`): 경영진이 태블릿으로 넘겨 보는 고정 화면(페이지 스크롤 없음, FHD 기준). 좌우로 넘기는 뷰 3개 — 진척 현황 · 우선순위·분류 · 이슈·일정. 이슈·일정에는 담당자가 올린 경영진 이슈가 주제별로 나오고, 이슈마다 thread 가 있어 경영진으로 지정된 사람만 이 화면에서 판단(진행 · 재검토 + 코멘트, 재검토는 사유 필수)을 남기고 담당자는 답글을 답니다. 글마다 파일 · 링크를 붙일 수 있습니다(`exec_issue_files` 표)([frontend/src/screens/ExecBI.jsx](frontend/src/screens/ExecBI.jsx)).
@@ -88,6 +89,7 @@ DealArchive/
 | GET/POST | `/api/users` | 담당자 목록 / 추가 |
 | GET/POST | `/api/deals` | 딜 목록(투표 집계 포함) / 신규 등록 |
 | GET | `/api/deals/owner-grades` | 대분류별 최종 등급 평균(비공개 포함, 등급만) |
+| GET | `/api/deals/owner-grade-counts` | 담당자 등급(최종 등급)별 딜 수 — 전체 · 대분류별(비공개 포함, 건수만). 대시보드의 A등급 수 · 등급 분포 |
 | GET/PUT/DELETE | `/api/deals/:id` | 상세(투표·Q&A·첨부·유사 딜) / 수정 / 삭제(담당자만) |
 | PUT/DELETE | `/api/deals/:id/vote` | 등급 투표 / 취소 |
 | POST | `/api/deals/:id/questions` · `/api/questions/:qid/answers` | 질문 / 답변(딜 담당자만) |

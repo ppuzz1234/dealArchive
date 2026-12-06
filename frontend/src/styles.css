@@ -586,7 +586,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   height: 46px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--panel);
   font-weight: 800; font-size: 16px; cursor: pointer;
 }
-.vote-grades button:hover { border-color: var(--accent); }
+.vote-grades button:hover:not(:disabled) { border-color: var(--accent); }
+.vote-grades button:disabled { cursor: default; opacity: .55; } /* 담당자를 고르지 않았을 때 */
 .vote-grades button.on { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 .voter { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); }
 .voter:first-child { border-top: 0; }
@@ -677,6 +678,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 }
 .scale button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
 .scale button.fill { background: color-mix(in srgb, var(--s1) 18%, var(--panel)); border-color: color-mix(in srgb, var(--s1) 40%, var(--line)); }
+/* 딜 등록의 '내 등급' — A · B+ · B · C · TBD 다섯 칸을 같은 폭으로(위의 지표 점수 단추와 같은 모양) */
+.grade-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.grade-pick button {
+  height: 38px; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--panel); cursor: pointer;
+  font-weight: 800; font-size: 15px; color: var(--txt-2); white-space: nowrap;
+}
+.grade-pick button:hover { border-color: var(--accent); }
+.grade-pick button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
 .form-actions { position: sticky; bottom: 0; display: flex; gap: 8px; justify-content: flex-end; padding: 14px 24px; border-top: 1px solid var(--line); background: var(--panel); border-radius: 0 0 var(--radius) var(--radius); }
 
 /* ---------- 심사 보드 / 피드 / 활동 ---------- */

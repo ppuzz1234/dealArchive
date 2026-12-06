@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { GRADE_IDS, consensus, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, scoreOf, sourcingNudge, stageOf, toYmd, upcomingEvent } from "../lib.js";
+import { GRADE_IDS, GRADE_SCORE, ddayOf, fmtAgo, fmtDday, fmtMD, gradeVar, metricAverages, parseYmd, scoreOf, sourcingNudge, stageOf, toYmd, upcomingEvent } from "../lib.js";
 import { ChartCard, DotLegend, DotMatrix, GradeLegend, GradeStackBars, HBars, TT, Treemap } from "../components/charts.jsx";
 import { Avatar, Grade, Loading, Empty } from "../components/ui.jsx";
 import NeedsFlow from "../components/NeedsFlow.jsx";
@@ -30,12 +30,15 @@ export default function Dashboard() {
   const [needGrades, setNeedGrades] = useState(null);
   useEffect(() => { if (mapBy === "need") api.ownerGrades("need").then(setNeedGrades).catch(() => setNeedGrades((x) => x || false)); }, [deals, mapBy]);
 
+  // 등급별 딜 수(A등급 수 · 등급 분포) = 담당자 등급 기준. 비공개 등급도 건수에는 들어가므로 서버가 센 값만 받는다 (null 불러오는 중 · false 실패)
+  const [gradeCounts, setGradeCounts] = useState(null);
+  useEffect(() => { api.ownerGradeCounts().then(setGradeCounts).catch(() => setGradeCounts((x) => x || false)); }, [deals]);
+
   const view = useMemo(() => {
     if (!meta || !deals) return null;
     const byCat = meta.categories.map((c) => {
       const list = deals.filter((d) => d.category === c.id);
-      const counts = { A: 0, "B+": 0, B: 0, C: 0, none: 0 };
-      for (const d of list) counts[consensus(d) || "none"] += 1;
+      const counts = (gradeCounts && gradeCounts.byCategory[c.id]) || NO_COUNTS;
       return { c, list, counts, metrics: metricAverages(meta, list) };
     }).filter((x) => x.list.length);
 
@@ -52,16 +55,18 @@ export default function Dashboard() {
     }, {})).sort((a, b) => b.value - a.value);
 
     const review = deals.filter((d) => d.status === "review");
-    const top = [...deals].filter((d) => d.avg_score != null).sort((a, b) => b.avg_score - a.avg_score || b.vote_count - a.vote_count).slice(0, 6);
+    // 상위 평가 딜 — 담당자 등급이 높은 순, 같은 등급 안에서는 투표 평균순. 등급이 아직 비공개인 딜은 값을 받지 못하므로 순위에 넣지 않는다
+    const top = [...deals].filter((d) => d.owner_grade)
+      .sort((a, b) => GRADE_SCORE[b.owner_grade] - GRADE_SCORE[a.owner_grade] || (b.avg_score ?? 0) - (a.avg_score ?? 0) || b.vote_count - a.vote_count).slice(0, 6);
     return {
       byCat, byNeed, regions, owners, review, top,
-      mix: deals.reduce((m, d) => { m[consensus(d) || "none"] += 1; return m; }, { A: 0, "B+": 0, B: 0, C: 0, none: 0 }),
-      aCount: deals.filter((d) => consensus(d) === "A").length,
+      mix: gradeCounts ? gradeCounts.total : NO_COUNTS,
+      aCount: gradeCounts ? gradeCounts.total.A : null,
       pending: userId ? review.filter((d) => !d.my_grade).length : null,
       openQ: deals.reduce((s, d) => s + d.open_questions, 0),
       tbd: deals.filter((d) => !d.vote_count).length,
     };
-  }, [meta, deals, userId]);
+  }, [meta, deals, userId, gradeCounts]);
 
   const valueOn = mapBy === "value" && !!meta?.needs && !!meta?.stages;
   const stepId = (dir) => {
@@ -80,7 +85,7 @@ export default function Dashboard() {
   const mapGrades = byNeedView ? needGrades : ownerGrades;
   // 관점에 따라 타일 묶음만 바꾼다: [id, 이름, 딜 목록, 누르면 갈 곳, 툴팁 덧붙임]
   const mapGroups = byNeedView
-    ? view.byNeed.map((x) => ({ id: x.n.id, name: x.n.name, list: x.list, go: () => nav(x.n.id === NEED_NONE.id ? "/bi" : `/bi?need=${x.n.id}`), extra: x.n.id === NEED_NONE.id ? ["니즈", "미지정"] : ["함께 닿는 딜까지", `${deals.filter((d) => needsOf(d, meta.needs).includes(x.n.id)).length}건`] }))
+    ? view.byNeed.map((x) => ({ id: x.n.id, name: x.n.name, list: x.list, go: () => nav(`/deals?need=${x.n.id}`), extra: x.n.id === NEED_NONE.id ? ["니즈", "미지정"] : ["함께 닿는 딜까지", `${deals.filter((d) => needsOf(d, meta.needs).includes(x.n.id)).length}건`] }))
     : view.byCat.map((x) => ({ id: x.c.id, name: x.c.name, list: x.list, go: () => toCat(x.c.id), extra: ["소분류", `${new Set(x.list.map((d) => d.subcategory)).size}개`] }));
   const mapGrade = (id) => (mapGrades ? mapGrades[id] || "미평가" : "-");
   // 가치 관점 — BI 화면과 같은 값(단계 · 종합 점수 · 담당자)을 붙여 리본 흐름에 넘긴다. 니즈 연결 바꾸기(끌어다 놓기)는 BI 화면에서만
@@ -119,7 +124,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        <Kpi label="심사 A등급" value={view.aCount} meta="투표 평균 3.5 이상" />
+        <Kpi label="A등급" value={view.aCount} meta="담당자 등급 기준" />
         <Kpi label="심사중" value={view.review.length} meta={<Link to="/review">심사 보드 →</Link>} />
         <Kpi label="내 투표 대기" value={view.pending} meta={!userId ? "담당자 선택 필요" : view.pending ? "심사중 딜 중 미투표" : "모두 투표했습니다"} />
         <Kpi label="미답변 질문" value={view.openQ} meta={view.openQ ? "담당자 답변 대기" : "답변 대기 없음"} />
@@ -162,7 +167,7 @@ export default function Dashboard() {
         {/* 가치 관점에서는 옆으로 접혀 사라진다(폭 0 · 숨김) — 상품·전략 관점으로 돌아오면 다시 펼쳐진다 */}
         <div className="dash-map-side" aria-hidden={valueView || undefined}>
         <ChartCard
-          title="분류별 등급 분포" hint="딜별 심사 등급 기준"
+          title="분류별 등급 분포" hint="딜별 담당자 등급 기준"
           legend={<GradeLegend />}
           table={{ columns: ["대분류", "A", "B+", "B", "C", "미평가"], rows: view.byCat.map((x) => [x.c.name, x.counts.A, x.counts["B+"], x.counts.B, x.counts.C, x.counts.none]) }}
         >
@@ -182,13 +187,13 @@ export default function Dashboard() {
         </ChartCard>
 
         <section className="card">
-          <div className="card-head"><h3>상위 평가 딜</h3><span className="hint">투표 평균순</span></div>
+          <div className="card-head"><h3>상위 평가 딜</h3><span className="hint">담당자 등급순</span></div>
           <div className="card-body activity">
             {view.top.map((d) => (
               <Link key={d.id} to={`/deals/${d.id}`} className="act" style={{ alignItems: "center" }}>
-                <Grade g={consensus(d)} />
+                <Grade g={d.owner_grade} title="담당자 등급" />
                 <div style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{d.name}</div><div className="muted" style={{ fontSize: 13 }}>{d.owner_name} · {d.vote_count}표</div></div>
-                <span className="t">{d.avg_score.toFixed(2)}</span>
+                <span className="t" title="투표 평균(4점 만점) — 같은 등급 안에서의 순서">{d.avg_score != null ? d.avg_score.toFixed(2) : "-"}</span>
               </Link>
             ))}
           </div>
@@ -230,7 +235,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {panelDeal && <DealPanel deal={panelDeal} meta={meta} stageName={stageName} onClose={() => setDeal(null, true)} onPrev={prevDeal} onNext={nextDeal}
+      {panelDeal && <DealPanel ownerGrade deal={panelDeal} meta={meta} stageName={stageName} onClose={() => setDeal(null, true)} onPrev={prevDeal} onNext={nextDeal}
         nearIds={[stepId(1), stepId(2), stepId(-1), stepId(-2)]} />}
     </>
   );
@@ -238,6 +243,7 @@ export default function Dashboard() {
 
 const ACT_KIND = { deal: "등록", vote: "투표", question: "질문", answer: "답변" };
 const MIX_KEYS = [...GRADE_IDS, "none"];
+const NO_COUNTS = { A: 0, "B+": 0, B: 0, C: 0, none: 0 }; // 등급별 딜 수를 아직 받지 못했을 때
 const MIX_LABEL = (k) => (k === "none" ? "미평가" : k);
 const mixColor = (k) => (k === "none" ? "var(--g-none)" : gradeVar(k));
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];

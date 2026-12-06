@@ -126,6 +126,26 @@ r.get("/owner-grades", wrap(async (req, res) => {
   res.json(Object.fromEntries(rows.map((x) => [x.k, scoreToGrade(x.score)])));
 }));
 
+// ---------- 담당자 등급별 딜 수 (대시보드 A등급 수 · 등급 분포) ----------
+/* { total: { A, B+, B, C, none }, byCategory: { [대분류 id]: 같은 모양 } } — none 은 담당자 등급이 없는 딜.
+   시트의 등급(= 담당자 등급)과 같은 수가 누구에게나 보이도록 비공개 담당자 등급도 건수에 넣는다(lib/visibility.js 의 두 번째 예외).
+   어느 딜이 어떤 등급인지는 내려보내지 않는다. */
+r.get("/owner-grade-counts", wrap(async (req, res) => {
+  const { rows } = await query(
+    `select d.category as k, coalesce(v.grade, 'none') as g, count(*)::int as n
+       from deals d left join votes v on v.deal_id = d.id and v.user_id = d.owner_id
+      group by 1, 2`
+  );
+  const blank = () => ({ A: 0, "B+": 0, B: 0, C: 0, none: 0 });
+  const total = blank(), byCategory = {};
+  for (const x of rows) {
+    if (!(x.g in total)) continue;
+    total[x.g] += x.n;
+    (byCategory[x.k] ||= blank())[x.g] += x.n;
+  }
+  res.json({ total, byCategory });
+}));
+
 // ---------- 상세 (투표·Q&A·첨부·유사 딜 포함) ----------
 r.get("/:id", wrap(async (req, res) => {
   const id = Number(req.params.id);

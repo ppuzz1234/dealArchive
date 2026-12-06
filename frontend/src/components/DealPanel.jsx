@@ -12,7 +12,8 @@ import { Grade, Icon } from "./ui.jsx";
 
 const fx = (v, n = 1) => (v == null ? "-" : v.toFixed(n));
 
-export default function DealPanel({ deal, meta, stageName, onClose, onPrev, onNext, nearIds = [] }) {
+/* ownerGrade: 등급 칸에 투표 평균(심사 등급) 대신 담당자 등급을 보여 준다 — 대시보드에서 쓴다(공개 전이면 '?') */
+export default function DealPanel({ deal, meta, stageName, onClose, onPrev, onNext, nearIds = [], ownerGrade = false }) {
   const { run, reloadDeals } = useApp();
   const stages = meta.stages;
   useEffect(() => {
@@ -93,7 +94,9 @@ export default function DealPanel({ deal, meta, stageName, onClose, onPrev, onNe
         </div>
 
         <div className="bi-facts">
-          <div><span>심사 등급</span><b><Grade g={consensus(deal)} /> <span className="muted">{deal.vote_count}표</span></b></div>
+          {ownerGrade
+            ? <div><span>담당자 등급</span><b><Grade g={deal.owner_grade} hidden={deal.self_hidden} /> <span className="muted">{deal.vote_count}표</span></b></div>
+            : <div><span>심사 등급</span><b><Grade g={consensus(deal)} /> <span className="muted">{deal.vote_count}표</span></b></div>}
           <div><span>질문</span><b>{deal.question_count}건{deal.open_questions ? ` (미답변 ${deal.open_questions})` : ""}</b></div>
           {facts.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}
         </div>
