@@ -125,7 +125,7 @@ export default function Dashboard() {
       <div className="page-head dash-head">
         <div>
           {/* <div className="eyebrow">{todayLabel()}</div> */}
-          <h1>Project Beyond Products Archive </h1>
+          <h1>Project Beyond Dashboard</h1>
         </div>
         <div className="actions">
           {canNew && <Link to="/new" className="btn dark">+ 상품 등록</Link>}

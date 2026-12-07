@@ -1820,3 +1820,8 @@ push 후 확인: 운영 API를 담당자 미선택 상태로 조회해 34건 중
 > 커밋과 푸시
 
 결과: 220~222번(추진 방식 표현 미리보기 · 아카이브 딜 줄의 추진 방식 칩)을 한 커밋으로 `main` 에 올림. `backend/` 변경이 없어 백엔드는 다시 배포되지 않고 프론트만 배포됨. 배포된 화면은 확인하지 않음.
+
+### 224. 커밋과 푸시 — 12-07 14:27
+> 커밋과 푸시
+
+결과: 사용자가 직접 고친 대시보드 제목("Project Beyond Products Archive" → "Project Beyond Dashboard", [Dashboard.jsx](../frontend/src/screens/Dashboard.jsx)) 한 줄을 `main` 에 올림. 그 밖의 변경은 없었음. `backend/` 변경이 없어 프론트만 배포됨. 배포된 화면은 확인하지 않음.
