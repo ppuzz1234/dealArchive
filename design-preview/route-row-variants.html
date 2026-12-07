@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아카이브 딜 줄 — 추진 방식 표현 네 가지 안</title>
+<style>
+  :root { --bg: #f4f2ed; --panel: #fffefb; --panel-2: #efece5; --line: #e2ddd2; --line-strong: #cfc9bc; --txt: #1b1a17; --txt-2: #55514a; --txt-3: #8a857d; --accent: #f37321; --pick: #14315e; --gA: #2f7d5b; --gBp: #8dba95; --gB: #e2c36f;
+    --r-o: #c2571a; --r-p: #2f6fb0; --r-c: #6a4ce2; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #12161b; --panel: #1a2027; --panel-2: #222a33; --line: #2f3944; --line-strong: #45515e; --txt: #eef1f4; --txt-2: #b9c1ca; --txt-3: #8792a0; --pick: #cdeee6; --r-o: #f09a5c; --r-p: #7fb4ea; --r-c: #a898f2; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 14px/1.5 Pretendard, "Malgun Gothic", system-ui, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 19px; margin: 48px 0 4px; }
+  h2 em { font-style: normal; font-size: 12.5px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; padding: 2px 9px; margin-left: 8px; vertical-align: 2px; }
+  p.lead { color: var(--txt-2); margin: 0 0 12px; max-width: 900px; }
+  .note { color: var(--txt-3); font-size: 13px; margin: 0 0 12px; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 13px; color: var(--txt-2); margin: 0 0 12px; }
+  .key span { display: inline-flex; align-items: center; gap: 7px; }
+  .rows { display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 60px 150px var(--rw, 0px) 96px 56px; gap: 18px; align-items: center; background: var(--panel); border-radius: 16px; padding: 16px 22px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .row .path { font-size: 12.5px; color: var(--txt-3); }
+  .row .nm { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row .sum { font-size: 13px; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .col small { display: block; font-size: 12px; color: var(--txt-3); }
+  .col b { font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .st { font-size: 12.5px; color: var(--txt-3); }
+  .grade { justify-self: end; min-width: 44px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; }
+  .grade.A { background: var(--gA); color: #fff; } .grade.Bp { background: var(--gBp); color: #12301f; } .grade.B { background: var(--gB); color: #3d3110; }
+  .grade.q { border: 1px dashed var(--line-strong); color: var(--txt-3); }
+
+  /* 안 1 — 세 칸 표식 */
+  .tri { display: inline-flex; gap: 4px; }
+  .tri i { font-style: normal; width: 30px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; border: 1px solid var(--line); color: var(--txt-3); background: transparent; }
+  .tri i.lead { border: 1.5px solid var(--txt); color: var(--txt); font-weight: 800; }
+  .tri i.chosen { background: var(--pick); border-color: var(--pick); color: var(--panel); font-weight: 800; }
+  .tri i.dropped { border-style: dashed; opacity: .45; text-decoration: line-through; }
+  /* 안 2 — 칩 */
+  .chip { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .chip.lead { border: 1.5px solid var(--txt); color: var(--txt); }
+  .chip.chosen { background: var(--pick); color: var(--panel); border: 1.5px solid var(--pick); }
+  /* 안 3 — 세 구간 막대 */
+  .bar3 { display: grid; gap: 5px; }
+  .bar3 .b { display: flex; gap: 3px; }
+  .bar3 .b i { flex: 1; height: 8px; border-radius: 4px; background: var(--c); opacity: .28; }
+  .bar3 .b i.lead { opacity: .62; }
+  .bar3 .b i.chosen { opacity: 1; height: 8px; box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--c); }
+  .bar3 .b i.dropped { background: var(--line); opacity: 1; }
+  .bar3 small { font-size: 12px; color: var(--txt-3); }
+  .dot { width: 22px; height: 8px; border-radius: 4px; background: var(--c); display: inline-block; }
+  /* 안 4 — 글자 칸 */
+  .txt4 b.chosen { font-weight: 800; color: var(--txt); }
+  .txt4 b.open { color: var(--txt-3); }
+  @media (max-width: 900px) { .row { grid-template-columns: minmax(0, 1fr) var(--rw, 0px) 56px; } .row .hide { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>아카이브 딜 줄 — 추진 방식 표현 네 가지 안</h1>
+  <p class="lead">딜마다 오리지널 · 파트너 · 큐레이션 세 방식이 각각 상태(검토 중 · 유력 · 제외 · 확정)를 갖습니다. 같은 딜 여섯 줄을 네 가지 방법으로 그렸습니다. 딜 이름은 실제 것이고 방식의 상태는 보기용 예시입니다.</p>
+  <div id="out"></div>
+</main>
+<script>
+// [분류, 이름, 설명, 담당자, 지역, 비히클, 상태, 등급, [오리지널, 파트너, 큐레이션]]
+const D = [
+  ["크레딧 · 구조화 › 자산담보대출(ABF)", "ABF 에버그린 펀드", "카드·자동차·장비 대출 묶음에 선순위로 대출 → 매달 이자·원금 수취 · 만기 없는 에버그린", "김대원", "북미", "사모 재간접 (FoFs)", "아카이브", "A", ["dropped", "open", "chosen"]],
+  ["AI · 딥테크 › AI 인프라 · 컴퓨트", "PLUS AI 컴퓨트 인컴", "AI 클라우드 회사의 GPU 담보 선순위 대출에 해외 사모대출 펀드로 분산 투자", "조영광", "북미", "사모 재간접 (FoFs)", "심사중", "q", ["open", "lead", "open"]],
+  ["해외부동산 › 호스피탈리티 · 웰니스", "PLUS 오너스 클럽 1호", "규슈 골프장 3곳·후쿠오카 부티크 호텔 1곳을 HNW·한화 앵커 자금 + 엔화 대출로 매입", "조영광", "일본", "일반사모", "아카이브", "A", ["chosen", "dropped", "dropped"]],
+  ["Passion · 라이프스타일 › 로열티 · 음악", "로열티 펀드", "음악·신약·가스 매출의 일정 %를 받는 권리를 여러 섹터에 분산 매입 → 사용료 현금수입", "김대원", "유럽", "-", "아카이브", "Bp", ["open", "open", "open"]],
+  ["인프라 · 에너지전환 › 에너지 인프라", "PLUS 솔라 브릿지 1호", "인허가를 마친 외부 개발사 태양광 프로젝트 SPC에 공사비 80%를 단독 선순위 대출", "김정민", "국내", "일반사모 (대출형)", "심사중", "q", ["lead", "lead", "dropped"]],
+  ["디지털 · 블록체인 › 크립토 인컴", "비트코인 프리미엄 인컴 ETF (BITA)", "비트코인 현물·IBIT 보유 + 매달 콜옵션 매도 → 옵션 프리미엄 월 분배", "김대원", "북미", "ETF", "아카이브", "B", ["dropped", "open", "lead"]],
+];
+const R = ["오리지널", "파트너", "큐레이션"], SHORT = ["오", "파", "큐"], ST = { open: "검토 중", lead: "유력", dropped: "제외", chosen: "확정" }, CV = ["var(--r-o)", "var(--r-p)", "var(--r-c)"];
+const tip = (r) => r.map((s, i) => `${R[i]} ${ST[s]}`).join(" · ");
+// 한 줄 요약 글자(안 3 아래 · 안 4)
+const words = (r) => {
+  const ch = r.findIndex((s) => s === "chosen"); if (ch >= 0) return [`${R[ch]} 확정`, "chosen"];
+  const lead = r.map((s, i) => (s === "lead" ? R[i] : null)).filter(Boolean); if (lead.length) return [`${lead.join(" · ")} 유력`, "lead"];
+  const alive = r.map((s, i) => (s !== "dropped" ? R[i] : null)).filter(Boolean); return [alive.length === 3 ? "검토 중" : `${alive.join(" · ")} 검토 중`, "open"];
+};
+const V = [
+  { t: "안 1. 세 칸 표식", rec: true, rw: "106px", d: "오 · 파 · 큐 세 칸을 늘 같은 자리에 둡니다. 목록을 위아래로 훑으면 확정 · 유력이 세로로 읽힙니다.",
+    key: `<span><span class="tri"><i>오</i></span>검토 중</span><span><span class="tri"><i class="lead">오</i></span>유력</span><span><span class="tri"><i class="chosen">오</i></span>확정</span><span><span class="tri"><i class="dropped">오</i></span>제외</span><span>오 = 오리지널 · 파 = 파트너 · 큐 = 큐레이션</span>`,
+    cell: (r) => `<span class="tri" title="${tip(r)}">${r.map((s, i) => `<i class="${s}">${SHORT[i]}</i>`).join("")}</span>`, name: () => "" },
+  { t: "안 2. 좁혀진 방식만 칩으로", rw: "0px", d: "유력 · 확정이 된 방식만 딜 이름 옆에 붙입니다. 셋 다 검토 중이면 아무것도 붙지 않습니다.",
+    key: `<span><span class="chip lead">파트너 유력</span>유력</span><span><span class="chip chosen">큐레이션 확정</span>확정</span><span>검토 중 · 제외는 표시하지 않음</span>`,
+    cell: null, name: (r) => r.map((s, i) => (s === "lead" || s === "chosen" ? `<span class="chip ${s}">${R[i]} ${ST[s]}</span>` : "")).join("") },
+  { t: "안 3. 세 구간 막대", rw: "120px", d: "방식마다 고유 색을 주고 상태는 진하기로 나타냅니다. 아래에 한 줄 요약을 붙였습니다.",
+    key: `<span><i class="dot" style="--c:var(--r-o)"></i>오리지널</span><span><i class="dot" style="--c:var(--r-p)"></i>파트너</span><span><i class="dot" style="--c:var(--r-c)"></i>큐레이션</span><span>옅음 = 검토 중 · 중간 = 유력 · 진함 + 테 = 확정 · 회색 = 제외</span>`,
+    cell: (r) => `<span class="bar3" title="${tip(r)}"><span class="b">${r.map((s, i) => `<i class="${s}" style="--c:${CV[i]}"></i>`).join("")}</span><small>${words(r)[0]}</small></span>`, name: () => "" },
+  { t: "안 4. 글자 칸", rw: "150px", d: "담당자 · 지역 · 비히클 옆에 \"추진 방식\" 칸을 하나 더 두고 글자로 적습니다.",
+    key: `<span>확정은 굵게, 셋 다 검토 중이면 흐리게</span>`,
+    cell: (r) => { const [w, c] = words(r); return `<span class="col txt4" title="${tip(r)}"><small>추진 방식</small><b class="${c}">${w}</b></span>`; }, name: () => "" },
+];
+document.getElementById("out").innerHTML = V.map((v) => `
+  <h2>${v.t}${v.rec ? "<em>권장</em>" : ""}</h2>
+  <p class="note">${v.d}</p>
+  <div class="key">${v.key}</div>
+  <div class="rows" style="--rw:${v.rw}">${D.map((d) => `
+    <div class="row"${v.cell ? "" : ' style="grid-template-columns: minmax(0, 1fr) 76px 60px 150px 96px 56px"'}>
+      <div style="min-width:0"><div class="path">${d[0]}</div><div class="nm">${d[1]}${v.name(d[8])}</div><div class="sum">${d[2]}</div></div>
+      <div class="col hide"><small>담당자</small><b>${d[3]}</b></div>
+      <div class="col hide"><small>지역</small><b>${d[4]}</b></div>
+      <div class="col hide"><small>비히클</small><b>${d[5]}</b></div>
+      ${v.cell ? `<div>${v.cell(d[8])}</div>` : ""}
+      <div class="st hide">● ${d[6]}</div>
+      <div class="grade ${d[7]}">${d[7] === "Bp" ? "B+" : d[7] === "q" ? "?" : d[7]}</div>
+    </div>`).join("")}
+  </div>`).join("");
+</script>
+</body>
+</html>

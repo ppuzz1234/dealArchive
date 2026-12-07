@@ -84,7 +84,13 @@ export function DealRow({ deal, grip, top }) {
       </div>
       <div className="main">
         <div className="path">{catName(meta, deal.category)} › {catName(meta, deal.category, deal.subcategory)}</div>
-        <h4 className="ellipsis">{deal.name}</h4>
+        {/* 추진 방식(222번) — 유력 · 확정으로 좁혀진 방식만 이름 옆에. 글자는 방식 이름뿐이고 유력 = 테두리, 확정 = 채움 */}
+        <div className="name-line">
+          <h4 className="ellipsis">{deal.name}</h4>
+          {(meta.routes || []).map((r) => [r, deal.routes?.[r.id]]).filter(([, st]) => st === "lead" || st === "chosen").map(([r, st]) => (
+            <span key={r.id} className={`route-chip ${st}`} title={`추진 방식: ${r.name} ${st === "chosen" ? "확정" : "유력"}`}>{r.name}</span>
+          ))}
+        </div>
         <p className="desc">{deal.summary}</p>
       </div>
       <div className="facts">

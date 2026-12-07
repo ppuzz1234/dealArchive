@@ -572,6 +572,10 @@ path.mix-none, rect.mix-none { stroke: var(--m-none-line); stroke-width: 1; }
 .prio-item.lifted .prio-grip { color: var(--accent); }
 .deal-row .path { font-size: 13px; color: var(--txt-3); }
 .deal-row h4 { font-size: 15px; line-height: 1.35; margin-top: 1px; }
+.deal-row .name-line { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 1px; }
+.deal-row .name-line h4 { margin-top: 0; min-width: 0; flex: 0 1 auto; }
+.route-chip { flex: none; font-size: 12px; font-weight: 700; line-height: 1; padding: 4px 9px; border-radius: 999px; white-space: nowrap; border: 1.5px solid var(--txt); color: var(--txt); }
+.route-chip.chosen { background: var(--pick); border-color: var(--pick); color: var(--pick-ink); }
 .deal-row .desc { color: var(--txt-2); font-size: 13px; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .deal-row .facts { display: flex; gap: 16px; align-self: stretch; align-items: center; padding: 0 18px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 .deal-row .fact { display: flex; flex-direction: column; gap: 3px; width: 56px; min-width: 0; font-size: 13px; }
