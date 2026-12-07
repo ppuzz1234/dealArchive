@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { catName, consensus, fmtDate, routeText, stageOf } from "../lib.js";
+import { needPath, catName, consensus, fmtDate, routeText, stageOf } from "../lib.js";
 import { StageNoteList } from "./StageNotes.jsx";
 import { load, peek, warm } from "../dealCache.js";
 import { Grade, Icon } from "./ui.jsx";
@@ -60,7 +60,7 @@ export default function DealPanel({ deal, meta, stageName, onClose, onPrev, onNe
       <aside className="bi-drawer" role="dialog" aria-label={`${deal.name} 세부`}>
         <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="muted" style={{ fontSize: 13 }}>{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)}</div>
+            <div className="muted" style={{ fontSize: 13 }}>{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)}{needPath(meta, deal) ? ` | ${needPath(meta, deal).text}` : ""}</div>
             <h2>{deal.name}</h2>
             <div className="muted" style={{ fontSize: 13 }}>{deal._owner} · 등록 {fmtDate(deal.created_at)}</div>
           </div>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>딜 맵 — 색 · 중요도 표현 시안</title>
+<!-- 요청 200번: 대시보드 "상품 분류" 딜 맵의 색과 중요도 표현을 새로 제안한 네 가지 안의 미리보기(화면만).
+     숫자는 2026-12-07 운영 화면의 대분류별 딜 수, 등급 구성과 중요도 상위 5건은 보기용 예시다. 실제 화면 코드와는 연결되어 있지 않다. -->
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #fffdfb; --panel-2: #f0ede7; --line: #e4dfd6; --line-strong: #d3cdc2;
+    --txt: #1b1a17; --txt-2: #55514a; --txt-3: #8b867d;
+    --accent: #f37321; --accent-ink: #b24a0c; --accent-soft: #fbeadb; --accent-mid: #f8b784;
+    --gA: #14305f; --gBp: #2f5ea8; --gB: #88a9de; --gC: #cddcf0; --gN: #e6e2da;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.5 Pretendard, "Pretendard Variable", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 28px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .lead { color: var(--txt-2); margin: 0 0 6px; }
+  .note { color: var(--txt-3); font-size: 13px; margin: 0 0 22px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .opt { min-width: 0; }
+  .opt-head { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 8px; flex-wrap: wrap; }
+  .opt-head b { font-size: 18px; letter-spacing: -0.01em; }
+  .opt-head .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: #fff; }
+  .opt-head span { color: var(--txt-2); font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px 20px; }
+  .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .card-head h3 { margin: 0; font-size: 16px; }
+  .seg { margin-left: auto; display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; font-size: 13px; font-weight: 600; color: var(--txt-2); }
+  .seg span { padding: 6px 13px; } .seg span + span { border-left: 1px solid var(--line); }
+  .seg .on { background: var(--accent); color: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--txt-2); margin-bottom: 10px; min-height: 20px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .map { position: relative; height: 340px; }
+  .tile { position: absolute; border-radius: 10px; padding: 9px 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .tile .nm { font-weight: 700; letter-spacing: -0.02em; line-height: 1.16; word-break: keep-all; }
+  .tile .sub { font-size: 12.5px; opacity: 0.8; margin-top: 2px; }
+  .tile .cnt { font-weight: 800; line-height: 1; margin-top: auto; letter-spacing: -0.02em; }
+  .why { margin: 10px 4px 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--txt-2); display: grid; gap: 3px; }
+  .why b { color: var(--txt); }
+
+  /* 현재 */
+  .cur .hot { box-shadow: inset 0 0 0 3.5px var(--accent), 0 0 12px rgba(243,115,33,.4); }
+
+  /* 안 1 — 무채색 타일 · 중요도만 주황 · 등급은 아래 분포 띠 */
+  .v1 .tile { background: var(--panel-2); color: var(--txt); padding-bottom: 14px; }
+  .v1 .tile.hot { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-mid); }
+  .v1 .tile .cnt { color: var(--txt); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--accent); color: #fff; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .mix { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; display: flex; }
+  .mix i { height: 100%; }
+
+  /* 안 2 — 점 하나 = 딜 하나 */
+  .v2 .tile { background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--txt); }
+  .dots { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; align-items: center; }
+  .dots i { width: 13px; height: 13px; border-radius: 50%; display: block; }
+  .dots i.top { width: 21px; height: 21px; background: var(--accent) !important; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* 안 3 — 주황 농도 = 상위 딜 수 */
+  .v3 .tile { background: var(--panel-2); color: var(--txt); }
+  .v3 .tile.h1 { background: #fbd3b0; }
+  .v3 .tile.h2 { background: var(--accent); color: #fff; }
+  .v3 .tile .sub { opacity: 0.85; }
+
+  /* 안 4 — 지금 색 유지 + 모서리 표식 */
+  .badge { position: absolute; bottom: 9px; right: 9px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; padding: 3px 8px; border-radius: 99px; background: var(--accent); color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.55); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>딜 맵 — 색 · 중요도 표현 시안</h1>
+  <p class="lead">대시보드 "상품 분류" 딜 맵에서 타일의 색과 중요도(순위 5위 이내 딜이 든 분류)를 어떻게 보여 줄지에 대한 네 가지 안입니다.</p>
+  <p class="note">대분류별 딜 수는 12-07 화면 기준이고, 등급 구성과 중요도 상위 5건은 보기용 예시입니다. 타일을 눌러도 이동하지 않는 그림입니다.</p>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+const G = { A: "var(--gA)", "B+": "var(--gBp)", B: "var(--gB)", C: "var(--gC)", N: "var(--gN)" };
+const INK = { A: "#fff", "B+": "#fff", B: "#14233f", C: "#14233f", N: "#4b463f" };
+// [이름, 딜 수, 평균 등급, 등급 구성 A/B+/B/C/미평가, 중요도 5위 이내 딜]
+const CATS = [
+  ["인프라·에너지전환", 10, "B", [2, 5, 0, 3, 0], ["위성 리스백"]],
+  ["크레딧·구조화", 7, "B", [2, 1, 1, 3, 0], ["ABF 에버그린 펀드"]],
+  ["패션자산·IP", 6, "B+", [2, 2, 2, 0, 0], ["스트라디바리우스 신디케이트"]],
+  ["사모시장·GP", 6, "B", [0, 1, 3, 2, 0], []],
+  ["보험·연금", 5, "B+", [0, 4, 1, 0, 0], []],
+  ["부동산·레저", 4, "B+", [2, 0, 0, 2, 0], ["PLUS 오너스 클럽 1호", "PLUS 두바이 트로피 1호"]],
+  ["리퀴드 얼터너티브", 3, "B", [0, 1, 0, 2, 0], []],
+  ["WM 솔루션·플랫폼", 3, "B+", [0, 1, 0, 0, 2], []],
+  ["디지털자산", 3, "B+", [1, 2, 0, 0, 0], []],
+  ["실물자산·원자재", 2, "A", [1, 1, 0, 0, 0], []],
+].map(([name, n, grade, mix, top]) => ({ name, n, grade, mix, top, w: Math.sqrt(n) }));
+const KEYS = ["A", "B+", "B", "C", "N"];
+
+// 간단한 squarify — 실제 화면과 같은 방식(면적 = 딜 수의 제곱근)
+function squarify(items, x, y, w, h) {
+  const total = items.reduce((s, i) => s + i.w, 0), out = [];
+  let rest = items.map((i) => ({ i, a: (i.w / total) * w * h }));
+  const worst = (row, side) => { const s = row.reduce((t, r) => t + r.a, 0); return Math.max(...row.map((r) => Math.max((side * side * r.a) / (s * s), (s * s) / (side * side * r.a)))); };
+  while (rest.length) {
+    const side = Math.min(w, h); let row = [rest[0]], k = 1;
+    while (k < rest.length && worst([...row, rest[k]], side) <= worst(row, side)) row.push(rest[k++]);
+    const s = row.reduce((t, r) => t + r.a, 0), thick = s / side; let off = 0;
+    for (const r of row) { const len = r.a / thick;
+      out.push(w >= h ? { ...r.i, x, y: y + off, w: thick, h: len } : { ...r.i, x: x + off, y, w: len, h: thick }); off += len; }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    rest = rest.slice(k);
+  }
+  return out;
+}
+const fsOf = (t) => Math.max(12.5, Math.min(27, Math.sqrt(t.w * t.h) / 7));
+const box = (t) => `left:${t.x + 2.5}px;top:${t.y + 2.5}px;width:${t.w - 5}px;height:${t.h - 5}px;`;
+const big = (t) => t.h > 125 && t.w > 80;
+const mixBar = (t) => `<div class="mix">${t.mix.map((v, i) => (v ? `<i style="flex:${v};background:${G[KEYS[i]]}"></i>` : "")).join("")}</div>`;
+
+const RENDER = {
+  cur: (t) => `<div class="tile ${t.top.length ? "hot" : ""}" style="${box(t)}background:${G[t.grade]};color:${INK[t.grade]}">
+      <div class="nm" style="font-size:${fsOf(t)}px">${t.name}</div>${big(t) ? `<div class="sub">평균 ${t.grade}</div>` : ""}
+      <div class="cnt" style="font-size:${big(t) ? fsOf(t) * 1.7 : fsOf(t) * 1.15}px">${t.n}</div></div>`,
+  v1: (t) => `<div class="tile ${t.top.length ? "hot" : ""}" style="${box(t)}">
+      <div class="nm" style="font-size:${fsOf(t) * 0.82}px">${t.name} <span style="font-weight:800;opacity:.55">${t.n}</span></div>
+      ${t.top.length ? `<div class="chips">${t.top.map((d) => `<span class="chip">${d}</span>`).join("")}</div>` : ""}
+      ${mixBar(t)}</div>`,
+  v2: (t) => { let tops = t.top.length; const dots = [];
+      t.mix.forEach((v, i) => { for (let k = 0; k < v; k++) { const top = i === 0 && tops > 0; if (top) tops--; dots.push(`<i class="${top ? "top" : ""}" style="background:${G[KEYS[i]]}"></i>`); } });
+      dots.sort((a, b) => b.includes("top") - a.includes("top"));
+      return `<div class="tile" style="${box(t)}"><div class="nm" style="font-size:${fsOf(t) * 0.78}px">${t.name}</div><div class="dots">${dots.join("")}</div></div>`; },
+  v3: (t) => `<div class="tile ${t.top.length > 1 ? "h2" : t.top.length ? "h1" : ""}" style="${box(t)}">
+      <div class="nm" style="font-size:${fsOf(t)}px">${t.name}</div>${big(t) ? `<div class="sub">평균 ${t.grade}${t.top.length ? ` · 상위 ${t.top.length}건` : ""}</div>` : ""}
+      <div class="cnt" style="font-size:${big(t) ? fsOf(t) * 1.7 : fsOf(t) * 1.15}px">${t.n}</div></div>`,
+  v4: (t) => `<div class="tile" style="${box(t)}background:${G[t.grade]};color:${INK[t.grade]}">
+      ${t.top.length ? `<span class="badge">TOP ${t.top.length}</span>` : ""}
+      <div class="nm" style="font-size:${fsOf(t)}px">${t.name}</div>${big(t) ? `<div class="sub">평균 ${t.grade}</div>` : ""}
+      <div class="cnt" style="font-size:${big(t) ? fsOf(t) * 1.7 : fsOf(t) * 1.15}px">${t.n}</div></div>`,
+};
+const gradeLegend = KEYS.map((k) => `<span><i style="background:${G[k]}"></i>${k === "N" ? "미평가" : k}</span>`).join("");
+const OPTS = [
+  ["cur", "현재", "", "파랑 농담 = 평균 등급 · 주황 테두리와 빛 = 상위 딜 포함",
+    gradeLegend + `<span><i style="background:none;border:2.5px solid var(--accent)"></i>중요도 5위 이내 포함</span>`,
+    ["색(등급)과 테두리(중요도)가 같은 타일에서 겹쳐 서로 경쟁합니다."]],
+  ["v1", "안 1", "추천", "타일은 무채색 · 중요도만 주황 · 등급은 아래 분포 띠",
+    `<span><i style="background:var(--accent)"></i>중요도 5위 이내 딜</span><span style="color:var(--txt-3)">타일 아래 띠 = 등급 구성</span>` + gradeLegend,
+    ["<b>주황이 있는 곳이 곧 중요한 곳</b> — 어떤 딜 때문인지 이름까지 보입니다.", "등급은 평균 하나가 아니라 실제 구성(띠)으로 남습니다.", "작은 타일에는 칩이 다 들어가지 않아 줄여 적어야 합니다."]],
+  ["v2", "안 2", "", "점 하나 = 딜 하나 · 점 색 = 등급 · 큰 주황 점 = 상위 딜",
+    gradeLegend + `<span><i style="background:var(--accent);width:14px;height:14px;border-radius:50%"></i>중요도 5위 이내</span>`,
+    ["딜 수 · 등급 구성 · 중요도가 한 번에 보입니다.", "큰 숫자가 사라져 한눈에 읽는 맛은 약해지고 화면이 촘촘해집니다."]],
+  ["v3", "안 3", "", "주황 농도 = 상위 딜 수 · 등급은 글자로만",
+    `<span><i style="background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line-strong)"></i>없음</span><span><i style="background:#fbd3b0"></i>상위 딜 1건</span><span><i style="background:var(--accent)"></i>2건 이상</span>`,
+    ["가장 단순하고 강합니다.", "등급 정보는 “평균 B+” 글자뿐이라 거의 눈에 띄지 않습니다."]],
+  ["v4", "안 4", "", "지금 색 유지 · 테두리 대신 모서리 표식",
+    gradeLegend + `<span><i style="background:var(--accent);border-radius:99px;width:22px"></i>TOP n = 상위 딜 수</span>`,
+    ["바뀌는 폭이 가장 작습니다.", "파랑과 주황이 섞이는 문제는 그대로 남습니다."]],
+];
+const grid = document.getElementById("grid");
+grid.innerHTML = OPTS.map(([id, name, tag, desc, legend, why]) => `
+  <section class="opt ${id}">
+    <div class="opt-head"><b>${name}</b>${tag ? `<span class="tag">${tag}</span>` : ""}<span>${desc}</span></div>
+    <div class="card">
+      <div class="card-head"><h3>상품 분류</h3><div class="seg"><span>전략관점</span><span class="on">상품관점</span><span>가치관점</span></div></div>
+      <div class="legend">${legend}</div>
+      <div class="map" data-id="${id}"></div>
+    </div>
+    <ul class="why">${why.map((w) => `<li>· ${w}</li>`).join("")}</ul>
+  </section>`).join("");
+const draw = () => document.querySelectorAll(".map").forEach((m) => {
+  const tiles = squarify(CATS, 0, 0, m.clientWidth, m.clientHeight);
+  m.innerHTML = tiles.map(RENDER[m.dataset.id]).join("");
+});
+draw(); addEventListener("resize", draw);
+</script>
+</body>
+</html>

@@ -17,14 +17,14 @@ const STEPS = [
   {
     path: "/new",
     targets: ['.nav a[href$="/new"]', ".form-side .slide-up"],
-    title: "딜 등록하기",
+    title: "상품 등록하기",
     body: "각자 작성한 딜소싱 ppt문서를 업로드하거나 개별 내용을 직접 입력할 수 있습니다.",
   },
   {
     path: "/new",
     targets: [".form-side .drafts"],
-    title: "딜 등록하기",
-    body: "문서 내 딜 정보들을 분석하여 임시저장문서로 만들며, 비어있는 내용은 추가입력하여 딜등록을 할 수 있습니다.",
+    title: "상품 등록하기",
+    body: "문서 내 딜 정보들을 분석하여 임시저장문서로 만들며, 비어있는 내용은 추가입력하여 상품 등록을 할 수 있습니다.",
   },
   {
     path: "/review",
@@ -40,7 +40,7 @@ const STEPS = [
   },
   {
     path: "/deals",
-    targets: ['.nav a[href="/"], .nav a[href="/bi"], .nav a[href="/exec"], .nav a[href="/deals"]'],   // 대시보드 · (대시보드2) · Executive BI · 딜 아카이브 — 유형에 따라 보이는 것만
+    targets: ['.nav a[href="/"], .nav a[href="/bi"], .nav a[href="/exec"], .nav a[href="/deals"]'],   // 대시보드 · (대시보드2) · Executive BI · 아카이브 — 유형에 따라 보이는 것만
     title: "딜 · 상품 현황 보기",
     body: "다양한 방식으로 딜&상품 정보와 현황을 파악할 수 있습니다.",
   },

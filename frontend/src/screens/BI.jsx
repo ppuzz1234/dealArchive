@@ -260,8 +260,10 @@ function PipelineMap({ view, meta, f, onDeal, onStage, onCat }) {
 }
 
 /* ---------- 우선순위 매트릭스: 매력도 × 실행 용이성 ---------- */
-/* fill: 카드의 남는 높이를 차트가 다 쓴다(Executive BI 의 고정 화면) */
-export function PriorityMatrix({ list, stages, onDeal, fill = false }) {
+const TOP_RING = "#f37321"; // 중요도 상위 딜의 점 테두리(강조색 --accent 와 같은 값)
+/* fill: 카드의 남는 높이를 차트가 다 쓴다(Executive BI 의 고정 화면). height: fill 이 아닐 때 차트 높이(대시보드는 딜 맵 카드 높이에 맞춘다).
+   대시보드용: title(카드 제목) · notes=false(아래 설명 줄을 빼고 그만큼 차트를 키운다) · topIds(중요도 상위 딜 id — 그 점에 주황 테두리) */
+export function PriorityMatrix({ list, stages, onDeal, fill = false, height = 360, title = "우선순위 매트릭스", notes = true, topIds = null }) {
   const { meta } = useApp();
   const pts = list.filter((d) => d._attract != null && d._ease != null);
   const missing = list.length - pts.length;
@@ -272,8 +274,10 @@ export function PriorityMatrix({ list, stages, onDeal, fill = false }) {
     const data = Object.values(groups).flatMap((g) => g.map((d, i) => {
       const r = g.length > 1 ? Math.max(0.085, 0.085 / Math.sin(Math.PI / g.length)) : 0;
       const a = (2 * Math.PI * i) / g.length - Math.PI / 2;
-      return { value: [d._ease + r * Math.cos(a), d._attract + r * Math.sin(a)], deal: d, itemStyle: { color: stageColor(t, stages, d._stage) } };
-    }));
+      const top = !!topIds?.has(d.id);
+      return { value: [d._ease + r * Math.cos(a), d._attract + r * Math.sin(a)], deal: d, top, symbolSize: top ? 16 : 12, z: top ? 3 : 2,
+        itemStyle: { color: stageColor(t, stages, d._stage), ...(top ? { borderColor: TOP_RING, borderWidth: 3 } : {}) } };
+    })).sort((a, b) => a.top - b.top); // 주황 테두리 점이 다른 점에 가려지지 않게 나중에 그린다
     const axis = (name, gap) => ({
       type: "value", min: 1, max: 5, interval: 1, name, nameLocation: "middle", nameGap: gap,
       nameTextStyle: { color: t.txt2, fontSize: 12 }, axisLine: { show: false }, axisTick: { show: false },
@@ -284,6 +288,7 @@ export function PriorityMatrix({ list, stages, onDeal, fill = false }) {
       tooltip: {
         ...tooltipBase(t),
         formatter: (p) => (p.data?.deal ? tipHtml(p.data.deal.name, [
+          ...(p.data.top ? [["중요도", "5위 이내"]] : []),
           ["단계", stages.find((s) => s.id === p.data.deal._stage)?.name], ["매력도", fx(p.data.deal._attract, 2)], ["실행 용이성", fx(p.data.deal._ease, 2)],
           ["분류", catName(meta, p.data.deal.category)], ["담당자", p.data.deal._owner],
         ]) : ""),
@@ -306,14 +311,14 @@ export function PriorityMatrix({ list, stages, onDeal, fill = false }) {
   const chart = (h) => <EChart height={h} option={option} deps={[list]} onClick={(p) => p.data?.deal && onDeal(p.data.deal.id)} label="매력도와 실행 용이성으로 본 사업 분포" />;
   return (
     <ChartCard
-      title="우선순위 매트릭스" hint="6대 지표를 셋씩 묶은 평균 · 색 = 단계"
-      legend={<StageLegend stages={stages} />}
+      title={title} hint="6대 지표를 셋씩 묶은 평균 · 색 = 단계"
+      legend={<><StageLegend stages={stages} />{topIds && <span className="mx-top-key"><i />중요도 5위 이내</span>}</>}
       table={{ columns: ["사업", "단계", "매력도", "실행 용이성"], rows: [...pts].sort((a, b) => b._attract + b._ease - a._attract - a._ease).map((d) => [d.name, stages.find((s) => s.id === d._stage)?.name, fx(d._attract, 2), fx(d._ease, 2)]) }}
     >
-      {pts.length ? (fill ? <FillBox>{(h) => chart(h)}</FillBox> : chart(360))
+      {pts.length ? (fill ? <FillBox>{(h) => chart(h)}</FillBox> : chart(height))
         : <Empty title="표시할 건이 없습니다">필터를 바꿔 보세요</Empty>}
-      <p className="bi-note">매력도 = 기대수익·고객매력도·그룹 시너지 평균 · 실행 용이성 = 안정성·유동성·실행가능성 평균. 같은 값인 건은 조금 벌려 놓았습니다.</p>
-      {missing > 0 && <p className="bi-note">6대 지표가 비어 있는 {missing}건은 표시되지 않습니다.</p>}
+      {notes && <p className="bi-note">매력도 = 기대수익·고객매력도·그룹 시너지 평균 · 실행 용이성 = 안정성·유동성·실행가능성 평균. 같은 값인 건은 조금 벌려 놓았습니다.</p>}
+      {notes && missing > 0 && <p className="bi-note">6대 지표가 비어 있는 {missing}건은 표시되지 않습니다.</p>}
     </ChartCard>
   );
 }

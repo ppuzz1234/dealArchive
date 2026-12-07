@@ -20,7 +20,16 @@ export default function Shell() {
   });
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
-  // 다른 화면으로 넘어가면 맨 위에서 시작한다 (대시보드 아래쪽에서 딜 아카이브로 갈 때 중간부터 보이지 않게). 뒤로·앞으로 가기는 브라우저가 복원하는 위치를 그대로 둔다
+  /* Executive BI 에서는 메뉴를 늘 접은 모양으로 둔다(216번) — 나가기 단추 대신 접힌 메뉴로 다른 화면에 간다. 기억해 둔 접기 설정은 바꾸지 않는다.
+     BI 화면(.xbi)은 접힌 메뉴 오른쪽을 덮는다. 펼쳐진 메뉴에서 BI 로 들어오면 메뉴가 접히는 움직임에 맞춰 왼쪽 끝이 따라오도록 출발 위치를 알려 준다 */
+  const onExec = loc.pathname === "/exec";
+  const narrow = collapsed || onExec;
+  const prevPath = useRef(null);
+  useLayoutEffect(() => {
+    if (onExec) document.documentElement.style.setProperty("--xbi-from", prevPath.current && prevPath.current !== "/exec" && !collapsed ? "248px" : "68px");
+    prevPath.current = loc.pathname;
+  }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 다른 화면으로 넘어가면 맨 위에서 시작한다 (대시보드 아래쪽에서 아카이브로 갈 때 중간부터 보이지 않게). 뒤로·앞으로 가기는 브라우저가 복원하는 위치를 그대로 둔다
   const navType = useNavigationType();
   useLayoutEffect(() => { if (navType !== "POP" && !loc.state?.keepScroll) window.scrollTo(0, 0); }, [loc.pathname]); // keepScroll: 딜 상세에서 이전·다음 딜로 넘길 때는 보던 위치를 유지 // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -37,16 +46,16 @@ export default function Shell() {
   if (known && !canOpen(me, loc.pathname)) return <Navigate to={home} replace />;
 
   return (
-    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
+    <div className={`shell ${narrow ? "collapsed" : ""}`}>
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="side-head">
-          <button className="btn ghost sm side-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed}
-            aria-label={collapsed ? "메뉴 펼치기" : "메뉴 접기"} title={collapsed ? "메뉴 펼치기" : "메뉴 접기"}>
+          <button className="btn ghost sm side-toggle" onClick={toggleCollapsed} aria-expanded={!narrow} disabled={onExec}
+            aria-label={narrow ? "메뉴 펼치기" : "메뉴 접기"} title={onExec ? "Executive BI 에서는 메뉴가 접혀 있습니다" : collapsed ? "메뉴 펼치기" : "메뉴 접기"}>
             <Icon name="menu" width={20} />
           </button>
-          <Link to={home} className="brand" aria-label="DealArchive 홈">
+          <Link to={home} className="brand" aria-label="Project Beyond 홈">
             <div className="brand-mark">딜</div>
-            <div className="brand-text"><div className="brand-name">DealArchive</div><div className="brand-sub">PLUS 딜소싱</div></div>
+            <div className="brand-text"><div className="brand-name">Project Beyond</div><div className="brand-sub">PLUS 상품 개발</div></div>
           </Link>
         </div>
         <nav className="nav" aria-label="주 메뉴">
@@ -54,7 +63,7 @@ export default function Shell() {
             can("/") && <NavItem key="/" to="/" end icon="dash" label="대시보드" />,
             can("/bi") && <NavItem key="/bi" to="/bi" icon="bi" label="대시보드2" />,
             can("/exec") && <NavItem key="/exec" to="/exec" icon="exec" label="Executive BI" />,
-            can("/deals") && <NavItem key="/deals" to="/deals" icon="archive" label="딜 아카이브"><span className="count">{deals?.length ?? "–"}</span></NavItem>)}
+            can("/deals") && <NavItem key="/deals" to="/deals" icon="archive" label="아카이브"><span className="count">{deals?.length ?? "–"}</span></NavItem>)}
           {group("신규 딜 심사",
             can("/review") && (
               <NavItem key="/review" to="/review" icon="vote" label="심사 보드" className={pending > 0 ? "alert" : ""}
@@ -62,7 +71,7 @@ export default function Shell() {
                 {pending > 0 && <span className="count" title="내 투표 대기">{pending}</span>}
               </NavItem>),
             can("/new") && (
-              <NavItem key="/new" to="/new" icon="plus" label="딜 등록" className={nudge ? "nudge alert" : ""}
+              <NavItem key="/new" to="/new" icon="plus" label="상품 등록" className={nudge ? "nudge alert" : ""}
                 title={nudge ? `딜소싱 마감 ${fmtMD(nudge.date)}: 이번 회차에 아직 딜을 등록하지 않았습니다` : undefined}>
                 {nudge && <span className="dday urgent">{fmtDday(nudge.dday)}</span>}
               </NavItem>))}
@@ -100,7 +109,7 @@ export default function Shell() {
         <Topbar onMenu={() => setOpen(true)} search={can("/deals")} />
         <main className="content"><Outlet /></main>
       </div>
-      {role !== "exec" && <Tutorial />}{/* 키보드 T — 딜 등록 튜토리얼. 경영진에게는 해당 메뉴가 없어 띄우지 않는다 */}
+      {role !== "exec" && <Tutorial />}{/* 키보드 T — 상품 등록 튜토리얼. 경영진에게는 해당 메뉴가 없어 띄우지 않는다 */}
     </div>
   );
 }
@@ -126,7 +135,7 @@ function Topbar({ onMenu, search: showSearch = true }) {
   const onDeals = loc.pathname === "/deals";
   // 주소의 검색어와 맞춘다 — 아카이브 안의 검색창·필터 초기화로 바뀌거나 다른 화면으로 나가면 따라간다
   useEffect(() => { setQ(onDeals ? new URLSearchParams(loc.search).get("q") || "" : ""); }, [onDeals, loc.search]);
-  // 글자가 바뀔 때마다 바로 딜 아카이브에 필터 적용 (엔터 불필요). 아카이브 안에서는 다른 필터를 유지하고 기록을 쌓지 않는다
+  // 글자가 바뀔 때마다 바로 아카이브에 필터 적용 (엔터 불필요). 아카이브 안에서는 다른 필터를 유지하고 기록을 쌓지 않는다
   const search = (v) => {
     setQ(v);
     if (!onDeals && !v) return;
@@ -186,7 +195,7 @@ export function UserPicker() {
         <Avatar name={me?.name || "?"} />
         <span style={{ fontWeight: 600 }}>{me ? me.name : "담당자 선택"}</span>
       </button>
-      {me && <button type="button" className="gear" onClick={() => { setOpen(false); setEditAvatar(true); }} title="썸네일 바꾸기" aria-label="내 썸네일 바꾸기"><Icon name="gear" width={17} /></button>}
+      {me && <button type="button" className="gear" onClick={() => { setOpen(false); setEditAvatar(true); }} title="썸네일 · 등급 색 바꾸기" aria-label="내 썸네일 · 등급 색 바꾸기"><Icon name="gear" width={17} /></button>}
       {/* 창은 body 에 띄운다 — 위쪽 바 안에 두면 바의 흐림 효과 때문에 화면 전체가 아니라 바 안에 갇힌다 */}
       {editAvatar && me && createPortal(<AvatarEditor user={me} onClose={() => setEditAvatar(false)} />, document.body)}
       {open && (

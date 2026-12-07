@@ -28,7 +28,7 @@ export default function Review() {
           <h1>심사 보드</h1>
           <p className="sub">담당자가 등록한 신규 딜에 A · B+ · B · C로 투표하고, 궁금한 점은 Q&amp;A로 남깁니다</p>
         </div>
-        <div className="actions"><Link to="/new" className="btn primary">+ 딜 등록</Link></div>
+        <div className="actions"><Link to="/new" className="btn primary">+ 상품 등록</Link></div>
       </div>
 
       <div className="seg mb-16" role="tablist">

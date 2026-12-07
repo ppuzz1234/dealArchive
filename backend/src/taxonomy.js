@@ -1,76 +1,54 @@
 /* 분류 체계 · 6대 지표 · 등급 — 프론트는 GET /api/meta 로 받아 사용한다(단일 기준).
    대분류/소분류를 추가·변경할 때는 이 파일만 고치면 된다. id는 DB에 저장되므로 기존 id는 바꾸지 말 것. */
 
+/* 2026-12-07 재정리(214 · 215번) — AI · 딥테크 신설, 사모시장 · GP → GP Stake(하위에 EFM), 실물자산 · 원자재를 리퀴드 얼터너티브에 합침,
+   브랜드 지분은 Passion · 라이프스타일로. 없어진 id(real_asset · metals · energy_commodity · secondaries · growth_equity)를 가진 예전 데이터는
+   기동할 때 bootstrap.js migrateTaxonomy 가 새 id 로 옮긴다. 이름만 바뀐 분류는 id 를 그대로 둔다. */
 export const CATEGORIES = [
   {
-    id: "credit", name: "크레딧·구조화",
+    id: "credit", name: "크레딧 · 구조화",
     desc: "대출채권·유동화·리스크 이전 등 이자/프리미엄 수취형",
     subs: [
       { id: "abf", name: "자산담보대출(ABF)" },
-      { id: "ils", name: "보험연계증권(ILS)" },
-      { id: "srt", name: "은행 리스크이전(SRT)" },
-      { id: "securitization", name: "유동화·ABS" },
       { id: "private_credit", name: "사모신용" },
+      { id: "securitization", name: "유동화 · ABS" },
+      { id: "srt", name: "은행 리스크이전(SRT)" },
+      { id: "ils", name: "보험연계증권(ILS)" },
     ],
   },
   {
-    id: "real_asset", name: "실물자산·원자재",
-    desc: "실물 보유형 원자재·금속",
-    subs: [
-      { id: "metals", name: "금속" },
-      { id: "energy_commodity", name: "에너지 원자재" },
-    ],
-  },
-  {
-    id: "infra", name: "인프라·에너지전환",
+    id: "infra", name: "인프라 · 에너지전환",
     desc: "장기 이용료·리스 기반 인프라와 탈탄소 자산",
     subs: [
       { id: "energy_infra", name: "에너지 인프라" },
       { id: "transport", name: "교통 인프라" },
-      { id: "transition", name: "탈탄소·전환" },
-      { id: "space_defense", name: "우주·방산" },
+      { id: "transition", name: "탈탄소 · 전환" },
+      { id: "space_defense", name: "우주 · 방산" },
     ],
   },
   {
-    id: "real_estate", name: "부동산·레저",
-    desc: "해외 부동산·호스피탈리티·토큰화 부동산",
-    subs: [
-      { id: "tokenized_re", name: "토큰화 부동산" },
-      { id: "hospitality", name: "호스피탈리티·레저" },
-      { id: "residential", name: "해외 주거" },
-      { id: "home_equity", name: "주택 지분(HEI)" },
-    ],
-  },
-  {
-    id: "passion", name: "패션자산·IP",
-    desc: "스포츠·음악·미술·악기 등 취향 기반 자산과 로열티",
+    id: "passion", name: "Passion · 라이프스타일",
+    desc: "스포츠·음악·미술·컬렉터블 등 취향 기반 자산과 로열티, 브랜드 지분",
     subs: [
       { id: "sports", name: "스포츠" },
-      { id: "royalty", name: "로열티·음악" },
-      { id: "art", name: "미술·갤러리" },
-      { id: "collectibles", name: "악기·컬렉터블" },
+      { id: "royalty", name: "로열티 · 음악" },
+      { id: "art", name: "미술 · 갤러리" },
+      { id: "collectibles", name: "악기 · 컬렉터블" },
+      { id: "brand", name: "브랜드 지분" },
     ],
   },
   {
-    id: "insurance", name: "보험·연금",
-    desc: "보험사 상품 구조를 활용한 연금·보장형",
+    id: "real_estate", name: "해외부동산",
+    desc: "해외 부동산·호스피탈리티·웰니스·토큰화 부동산",
     subs: [
-      { id: "annuity", name: "연금" },
-      { id: "fx_insurance", name: "외화보험" },
-      { id: "pnc", name: "손해보험" },
+      { id: "hospitality", name: "호스피탈리티 · 웰니스" },
+      { id: "residential", name: "해외 주거" },
+      { id: "home_equity", name: "주택 지분(HEI)" },
+      { id: "tokenized_re", name: "토큰화 부동산" },
     ],
   },
   {
-    id: "liquid_alt", name: "리퀴드 얼터너티브",
-    desc: "상장·일일유동성 전략형 ETF/펀드",
-    subs: [
-      { id: "buffer", name: "버퍼·옵션 전략" },
-      { id: "managed_futures", name: "매니지드 퓨처스" },
-      { id: "extension", name: "롱숏·확장 전략" },
-    ],
-  },
-  {
-    id: "digital", name: "디지털자산",
+    id: "digital", name: "디지털 · 블록체인",
     desc: "크립토·토큰화·온체인 시장",
     subs: [
       { id: "crypto_income", name: "크립토 인컴" },
@@ -79,21 +57,46 @@ export const CATEGORIES = [
     ],
   },
   {
-    id: "private_markets", name: "사모시장·GP",
-    desc: "운용사 지분·세컨더리 등 사모시장 구조",
+    id: "ai", name: "AI · 딥테크",
+    desc: "AI 인프라·컴퓨트와 딥테크 기업 지분",
     subs: [
-      { id: "gp_stakes", name: "GP 지분" },
-      { id: "secondaries", name: "세컨더리" },
-      { id: "growth_equity", name: "브랜드·성장 지분" },
-      { id: "emerging_manager", name: "신진 운용사" },
+      { id: "ai_infra", name: "AI 인프라 · 컴퓨트" },
+      { id: "deeptech", name: "딥테크 지분" },
     ],
   },
   {
-    id: "wm", name: "WM 솔루션·플랫폼",
+    id: "private_markets", name: "GP Stake",
+    desc: "운용사 지분과 신진 운용사(Emerging Fund Manager)",
+    subs: [
+      { id: "gp_stakes", name: "GP 지분" },
+      { id: "emerging_manager", name: "EFM" },
+    ],
+  },
+  {
+    id: "insurance", name: "보험 · 연금",
+    desc: "보험사 상품 구조를 활용한 연금·보장형",
+    subs: [
+      { id: "annuity", name: "연금" },
+      { id: "fx_insurance", name: "외화보험" },
+      { id: "pnc", name: "손해보험" },
+    ],
+  },
+  {
+    id: "wm", name: "패밀리 솔루션",
     desc: "증여·승계·패밀리오피스 등 서비스형 솔루션",
     subs: [
-      { id: "gifting", name: "증여·승계" },
+      { id: "gifting", name: "증여 · 승계" },
       { id: "family_office", name: "패밀리오피스" },
+    ],
+  },
+  {
+    id: "liquid_alt", name: "리퀴드 얼터너티브 · 원자재",
+    desc: "상장·일일유동성 전략형 ETF/펀드와 실물 원자재",
+    subs: [
+      { id: "buffer", name: "버퍼 · 옵션 전략" },
+      { id: "managed_futures", name: "매니지드 퓨처스" },
+      { id: "extension", name: "롱숏 · 확장 전략" },
+      { id: "commodity", name: "원자재 · 금속" },
     ],
   },
 ];
@@ -136,18 +139,24 @@ export const STAGES = [
   { id: "hold", name: "보류", desc: "추진 보류·중단", manual: true, off: true },
 ];
 
-/* 고객 니즈 — BI '전략적 접근'의 출발 축. deals.needs(text[])에 id 목록으로 저장하고 첫 번째가 주 접점이다.
-   앞의 넷은 처음 정한 니즈, 뒤의 셋(draft)은 화면을 채우려고 덧붙인 초안 — 확정 전.
-   id는 DB에 저장되므로 바꾸지 말 것. 화면 색이 순서를 따르므로 새 니즈는 맨 뒤에 붙인다. */
+/* 고객 니즈(전략관점) — deals.needs(text[])에 묶음 id 목록으로 저장하고 첫 번째가 주 접점이다.
+   2026-12-07 재정리(214 · 215번): 7개 → 5개 묶음, 묶음마다 하위 키워드(subs). 딜의 키워드는 deals.need_sub 한 칸 — 주 접점 묶음의 키워드만 받는다.
+   합쳐서 없어진 id(phil → inherit, hedge → stable)는 기동할 때 bootstrap.js migrateTaxonomy 가 옮긴다.
+   id는 DB에 저장되므로 바꾸지 말 것(이름만 바뀐 묶음은 예전 id 그대로). 화면 색이 순서를 따른다. */
 export const NEEDS = [
-  { id: "phil", name: "Philanthropy", desc: "사회에 남기고 싶은 것" },
-  { id: "inherit", name: "자녀 상속", desc: "다음 세대로의 이전" },
-  { id: "stable", name: "안정적 장기투자", desc: "오래 맡겨 두는 자산" },
-  { id: "rare", name: "희귀한 가치 추구", desc: "남들이 갖기 어려운 것" },
-  { id: "income", name: "꾸준한 현금흐름", desc: "정기적으로 들어오는 수입", draft: true },
-  { id: "hedge", name: "변동성 방어", desc: "시장이 흔들릴 때의 대비", draft: true },
-  { id: "growth", name: "새로운 기회 선점", desc: "신산업·디지털 자산", draft: true },
+  { id: "inherit", name: "패밀리 · 승계", desc: "가문의 자산을 지키고 넘겨주는 일", subs: [
+    { id: "gift", name: "증여" }, { id: "family_office", name: "패밀리오피스" }, { id: "preserve", name: "자산 보전" }, { id: "phil", name: "Philanthropy" }] },
+  { id: "rare", name: "라이프스타일 · Passion", desc: "갖고 싶고 누리고 싶은 것", subs: [
+    { id: "passion", name: "Passion" }, { id: "lifestyle", name: "라이프스타일" }, { id: "wellness", name: "웰니스 · 레저" }] },
+  { id: "growth", name: "새로운 기회", desc: "신산업 · 새 시장을 먼저", subs: [
+    { id: "digital", name: "디지털 · 블록체인" }, { id: "ai", name: "AI · 딥테크" }, { id: "gp", name: "GP Stake · EFM" }, { id: "frontier", name: "신산업 · 전환" }] },
+  { id: "income", name: "꾸준한 현금흐름", desc: "정기적으로 들어오는 수입", subs: [
+    { id: "credit", name: "사모대출 · 구조화" }, { id: "infra_debt", name: "인프라 대출" }, { id: "royalty", name: "로열티" }, { id: "digital_income", name: "디지털 · AI 인컴" }, { id: "annuity", name: "연금" }] },
+  { id: "stable", name: "안정 · 방어", desc: "오래 맡기고, 흔들릴 때 버티는 자산", subs: [
+    { id: "long_hold", name: "장기 보유" }, { id: "pension", name: "연금 · 보험" }, { id: "hedge", name: "변동성 방어" }, { id: "diversify", name: "분산(비상관 자산)" }] },
 ];
+/* 그 묶음(need)의 키워드가 맞는가 */
+export const isValidNeedSub = (need, sub) => !!NEEDS.find((n) => n.id === need)?.subs.some((s) => s.id === sub);
 
 /* 경영진 이슈의 주제 — 담당자가 경영진에게 올리는 이슈를 이 묶음으로 나눈다(routes/exec.js). id는 DB에 저장되므로 바꾸지 말 것 */
 export const ISSUE_CATEGORIES = [

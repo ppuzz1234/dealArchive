@@ -8,6 +8,7 @@ import {
   CalendarCheck, CaretDown, ChartScatter, GearSix, X, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
   LinkSimple, List, MagnifyingGlass, Moon, Newspaper, Paperclip, PencilSimple, Sun, Trash, Vault, ArrowsIn, ArrowsOut, PresentationChart,
   CalendarBlank,
+  DotsSixVertical,
 } from "@phosphor-icons/react";
 
 /* 아이콘 — Phosphor. 화면 코드는 이름으로만 쓰고, 어떤 그림인지는 여기서만 정한다.
@@ -16,7 +17,7 @@ const ICONS = {
   dash: ChartPieSlice, bi: ChartScatter, close: X, archive: Vault, vote: Gavel, plus: Handshake, globe: Newspaper, users: IdentificationBadge, cal: CalendarCheck, date: CalendarBlank,
   search: MagnifyingGlass, menu: List, chevron: CaretRight, back: CaretLeft, down: CaretDown, check: Check, edit: PencilSimple, trash: Trash,
   file: FileText, sun: Sun, moon: Moon, link: LinkSimple, msg: ChatCircleText, clip: Paperclip, gear: GearSix,
-  exec: PresentationChart, expand: ArrowsOut, shrink: ArrowsIn,
+  exec: PresentationChart, expand: ArrowsOut, shrink: ArrowsIn, grip: DotsSixVertical,
 };
 
 /* width: 한 변 크기(px). weight: regular | fill | bold … (선택된 메뉴는 fill) */
@@ -69,13 +70,15 @@ export function DealCard({ deal }) {
 
 /* 가로형 딜 행 — 넓은 목록에서 한 줄에 딜 하나: 지표 육각형 · 이름/요약 · 담당자/지역/비히클 · 상태/투표 · 담당자 등급.
    담당자 등급은 공개 규칙(다른 담당자 3명 이상 투표)을 따르며, 공개 전에는 '?' 로 보인다 */
-export function DealRow({ deal }) {
+/* grip: 줄 맨 왼쪽에 끼울 것(아카이브 '중요도' 보기의 끌기 손잡이). top: 중요도 5위 이내 — 주황 테두리 */
+export function DealRow({ deal, grip, top }) {
   const { meta } = useApp();
   const fact = (label, v, cls = "") => (
     <div className={`fact ${cls}`}><small>{label}</small><span className="ellipsis" title={v || undefined}>{v || "-"}</span></div>
   );
   return (
-    <Link to={`/deals/${deal.id}`} className="card deal-row">
+    <Link to={`/deals/${deal.id}`} className={`card deal-row ${grip ? "has-grip" : ""} ${top ? "top" : ""}`} title={top ? "중요도 5위 이내" : undefined} draggable={grip ? false : undefined}>
+      {grip}
       <div className="radar">
         <Radar metrics={meta.metrics} series={[{ name: deal.name, values: deal.metrics, color: "var(--s1)" }]} size={64} mini />
       </div>

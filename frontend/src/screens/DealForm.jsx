@@ -1,4 +1,4 @@
-/* 딜 등록 / 편집 — 이력서처럼 정해진 항목을 채우면 구조화된 데이터로 축적된다.
+/* 상품 등록 / 편집 — 이력서처럼 정해진 항목을 채우면 구조화된 데이터로 축적된다.
    신규 등록 시 작성 중 내용은 브라우저에 자동 보관(새로고침해도 유지)되고,
    '임시저장'을 누르면 상품명으로 목록에 남아 왼쪽 단계 목록 아래에서 다시 열 수 있다(첨부 파일 제외).
    임시저장 목록은 서버에 담당자별로 저장한다 — 다른 기기에서도 본인 것이 보이고, 다른 담당자에게는 보이지 않는다(backend routes/drafts.js).
@@ -24,6 +24,7 @@ const EMPTY = {
   summary: "", structure: "", cases_overseas: "", cases_domestic: "",
   target_return: "", horizon: "", liquidity_terms: "", min_ticket: "",
   risks: "", next_action: "", grade: "", grade_reason: "", metrics: {},
+  need: "", need_sub: "", needs_rest: [], // 전략관점 — 주 접점 니즈 · 그 키워드 · 함께 닿는 나머지 니즈(수정 화면에서 그대로 보존)
   plan: null, slides: null,       // 슬라이드 업로드로 들어온 상품화 방안(2쪽 요약) · 원본 슬라이드 도형
 };
 
@@ -36,6 +37,7 @@ const fromDeal = (d) => {
     cases_overseas: cs.find((c) => c.tag !== "국내")?.body || "",
     cases_domestic: cs.find((c) => c.tag === "국내")?.body || "",
     metrics: d.metrics || {},
+    need: d.needs?.[0] || "", need_sub: d.need_sub || "", needs_rest: (d.needs || []).slice(1),
   };
 };
 
@@ -43,7 +45,7 @@ const readDraft = (uid) => { try { return JSON.parse(localStorage.getItem(keyOf(
 const writeDraft = (uid, v) => { try { v ? localStorage.setItem(keyOf(DRAFT_KEY, uid), JSON.stringify(v)) : localStorage.removeItem(keyOf(DRAFT_KEY, uid)); } catch { /* 저장 불가 */ } };
 
 const readDrafts = (uid) => { try { const v = JSON.parse(localStorage.getItem(keyOf(DRAFTS_KEY, uid))); return Array.isArray(v) ? v : []; } catch { return []; } };
-/* 담당자 구분 없이 저장하던 예전 값(da.draft · da.drafts)은 주인을 알 수 없다 — 그 뒤 이 브라우저에서 처음 딜 등록 화면을 연 담당자의 것으로 한 번 옮긴다 */
+/* 담당자 구분 없이 저장하던 예전 값(da.draft · da.drafts)은 주인을 알 수 없다 — 그 뒤 이 브라우저에서 처음 상품 등록 화면을 연 담당자의 것으로 한 번 옮긴다 */
 const adoptLegacy = (uid) => {
   if (!uid) return;
   try {
@@ -115,6 +117,7 @@ function DealFormBody() {
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const cat = meta?.categories.find((c) => c.id === f?.category);
+  const need = meta?.needs?.find((n) => n.id === f?.need);
 
   const done = useMemo(() => {
     if (!f || !meta) return {};
@@ -146,6 +149,8 @@ function DealFormBody() {
       risks: f.risks, next_action: f.next_action, grade_reason: f.grade_reason,
       tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
       metrics: f.metrics,
+      // 전략관점 — 주 접점을 고르면 맨 앞에 두고 나머지 니즈는 그대로. 새 딜에서 고르지 않았으면 보내지 않는다(니즈 미지정)
+      ...(f.need || isEdit ? { needs: f.need ? [f.need, ...(f.needs_rest || []).filter((n) => n !== f.need)] : [], need_sub: (need?.subs || []).some((s) => s.id === f.need_sub) ? f.need_sub : null } : {}),
       plan: f.plan, slides: f.plan ? f.slides : null,
       ...(!isEdit && GRADE_IDS.includes(f.grade) ? { grade: f.grade } : {}), // TBD 는 등급 없이(투표 없이) 등록
     };
@@ -250,7 +255,7 @@ function DealFormBody() {
     <form onSubmit={submit}>
       <div className="page-head">
         <div>
-          <h1>{isEdit ? "딜 편집" : "신규 딜 등록"}</h1>
+          <h1>{isEdit ? "딜 편집" : "신규 상품 등록"}</h1>
           <p className="sub">{isEdit ? "변경 사항은 저장 즉시 모든 담당자에게 반영됩니다" : "검토한 딜을 정해진 양식으로 등록하면 '심사중' 상태로 다른 담당자의 투표·질문을 받습니다"}</p>
         </div>
         {!isEdit && <div className="actions"><button type="button" className="btn ghost" onClick={resetDraft}>새로 쓰기</button></div>}
@@ -322,6 +327,22 @@ function DealFormBody() {
                   {cat?.subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
               </Field>
+              {meta.needs && (
+                <>
+                  <Field label="전략관점 · 고객 니즈" help={need?.desc || "고객이 무엇을 원하는가 — 대시보드 전략관점의 묶음"}>
+                    <Select value={f.need || ""} onChange={(e) => setF((x) => ({ ...x, need: e.target.value, need_sub: "" }))}>
+                      <option value="">선택 안 함</option>
+                      {meta.needs.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="전략관점 · 키워드">
+                    <Select value={f.need_sub || ""} onChange={set("need_sub")} disabled={!need}>
+                      <option value="">{need ? "선택 안 함" : "고객 니즈를 먼저 선택"}</option>
+                      {need?.subs?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </Select>
+                  </Field>
+                </>
+              )}
               <Field label="지역" help="주요 사례·투자 대상 지역">
                 <Select value={f.region} onChange={set("region")}>
                   <option value="">선택</option>

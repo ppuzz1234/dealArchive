@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { GRADE_IDS, catName, consensus, fmtAgo, fmtDate, fmtSize, gradeDist, metricAverages, splitCases } from "../lib.js";
+import { GRADE_IDS, needPath, catName, consensus, fmtAgo, fmtDate, fmtSize, gradeDist, metricAverages, splitCases } from "../lib.js";
 import { ChartCard, GradeSplitBar, Radar } from "../components/charts.jsx";
 import { Avatar, Empty, Grade, Icon, Loading } from "../components/ui.jsx";
 import { PlanView, SlidesButton } from "../components/Slides.jsx";
@@ -88,7 +88,7 @@ export default function DealDetail() {
   const catPeers = deals.filter((d) => d.category === deal.category);
   const compare = peers.length > 1 ? { name: `${catName(meta, deal.category, deal.subcategory)} 평균`, list: peers } : { name: `${catName(meta, deal.category)} 평균`, list: catPeers };
   const series = [
-    // 딜 아카이브의 지표 평균 타일과 같은 규칙: 비교 기준인 평균은 항상 기본색(파랑)에 가늘고 흐리게(soft), 보고 있는 딜은 강조색
+    // 아카이브의 지표 평균 타일과 같은 규칙: 비교 기준인 평균은 항상 기본색(파랑)에 가늘고 흐리게(soft), 보고 있는 딜은 강조색
     { name: deal.name, values: deal.metrics, color: "var(--s2)" },
     { name: compare.name, values: metricAverages(meta, compare.list), color: "var(--s1)", soft: true },
   ];
@@ -126,6 +126,7 @@ export default function DealDetail() {
             <span className="owner-wrap"><small>담당자</small><span className="owner-tag"><Avatar name={head.owner_name} /><b>{head.owner_name || "미지정"}</b></span></span>
             {head.status === "review" && <span className="chip accent">심사중</span>}
             <span className="chip">심사일 {fmtDate(head.review_date)}</span>
+            {needPath(meta, head) && <Link className="chip" to={`/deals?need=${needPath(meta, head).need.id}${needPath(meta, head).sub ? `&nsub=${needPath(meta, head).sub.id}` : ""}`} title="전략관점 — 같은 니즈의 딜 보기">{needPath(meta, head).text}</Link>}
             {head.region && <span className="chip">{head.region}</span>}
             {head.tags?.map((t) => <span key={t} className="chip">#{t}</span>)}
           </div>

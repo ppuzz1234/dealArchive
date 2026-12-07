@@ -197,7 +197,9 @@ export function squarify(items, x, y, w, h) {
 
 /* items: [{ key, label, value, weight?, grade, tooltip, sub }] — 면적 = weight ?? value(딜 수), 색 = grade (무슨 등급인지는 gradeLabel)
    wrap: 이름을 자르지 않고 여러 줄로 모두 적는다(보조 문구는 생략) */
-export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 등급", dense = false, active = null, wrap = false }) {
+/* plain: 대시보드 딜 맵 · 아카이브 분류 맵의 모양(203 · 208번) — 타일은 무채색, 중요도 상위 딜이 든 타일만 흰 면 + 주황 테두리 + 그 딜 이름 칩,
+   등급은 글자 없이 오른쪽 아래의 작은 구성 막대(초록 · 노랑 계열)로. 항목에 tops(딜 이름들) · mix({A, B+, B, C, none} 건수)를 넣는다 */
+export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 등급", dense = false, active = null, wrap = false, plain = false }) {
   const [ref, w] = useSize();
   const tt = useTooltip();
   const tiles = w ? squarify(items.filter((i) => i.value > 0), 0, 0, w, height) : [];
@@ -216,6 +218,7 @@ export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 �
             const gx = 2.5, gw = Math.max(0, t.w - 5), gh = Math.max(0, t.h - 5);
             const ink = `var(--g-ink-${gradeClass(t.grade).slice(2)})`;
             const dim = active != null && t.key !== active;
+            if (plain) return <PlainTile key={t.key} t={t} gw={gw} gh={gh} onSelect={onSelect} tt={tt} dim={dim} sel={active != null && !dim} />;
             // dense: 좁은 패널(아카이브 왼쪽) — 여백을 줄인다. wrap: 보조 문구(평균 등급 등) 없이 이름과 딜 수만
             return <FitTile key={t.key} t={t} gw={gw} gh={gh} ink={ink} dim={dim} active={active} gradeLabel={gradeLabel} onSelect={onSelect} tt={tt} dense={dense} noSub={wrap} />;
           })}
@@ -226,7 +229,7 @@ export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 �
   );
 }
 
-/* 트리맵 타일 — 이름과 딜 수를 타일이 허락하는 만큼 크게 쓴다(대시보드 딜 맵 · 딜 아카이브 분류 맵 공용).
+/* 트리맵 타일 — 이름과 딜 수를 타일이 허락하는 만큼 크게 쓴다(대시보드 딜 맵 · 아카이브 분류 맵 공용).
    이름: 자르지 않는다. 띄어쓰기·가운뎃점에서만 줄이 바뀌는 가장 큰 글자를 고르고, 없으면 낱말 중간에서 나누더라도 들어가는 크기로 줄인다.
    딜 수: 큰 타일에서는 아래쪽에 큰 숫자로 — 이름 아래 남는 높이와 타일 폭에 맞춰 키운다. */
 const NAME_MAX = 40, COUNT_MAX = 68;
@@ -275,6 +278,80 @@ function FitTile({ t, gw, gh, ink, dim, active, gradeLabel, onSelect, tt, dense,
       {showSub && <text x={t.x + px} y={t.y + nameEnd + subFs + 6} style={{ fill: ink, opacity: 0.8, fontSize: subFs }}>{sub}</text>}
       {inlineCount && <text x={t.x + 2.5 + gw - px + 3} y={t.y + nameEnd} textAnchor="end" style={{ fill: ink, fontWeight: 800, fontSize: fs, letterSpacing: "-0.03em" }}>{t.value}</text>}
       {showCount && <text x={t.x + px} y={t.y + 2.5 + gh - Math.max(8, countFs * 0.24)} style={{ fill: ink, fontWeight: 800, fontSize: countFs, letterSpacing: "-0.04em" }}>{t.value}</text>}
+    </g>
+  );
+}
+
+/* 등급 구성 색 — 대시보드의 전체 딜 띠 · 분류별 등급 분포 · 딜 맵 막대가 함께 쓴다. 값은 styles.css 의 --m-* 이고
+   등급 색 테마(html 의 data-grade: signal 신호등 · sage 세이지 · focus A 강조)에 따라 바뀐다 — context.jsx gradeTheme */
+export const MIX_KEYS = ["A", "B+", "B", "C", "none"];
+export const MIX_VAR = { A: "var(--m-A)", "B+": "var(--m-Bp)", B: "var(--m-B)", C: "var(--m-C)", none: "var(--m-none)" };
+export const MixLegend = () => MIX_KEYS.map((k) => <span key={k}><i className={k === "none" ? "mix-none" : undefined} style={{ background: MIX_VAR[k] }} />{k === "none" ? "미평가" : k}</span>);
+
+/* 무채색 타일(Treemap plain) — 이름 + 작은 딜 수 / 중요도 상위 딜 이름 칩 / 오른쪽 아래 등급 구성 막대 */
+const CHIP_H = 20, CHIP_GAP = 4, CHIP_FS = 12;
+const cutTo = (str, maxW, fs) => { if (realW(str, fs) <= maxW) return str; let s = str; while (s.length > 1 && realW(`${s}…`, fs) > maxW) s = s.slice(0, -1); return `${s.trimEnd()}…`; };
+function PlainTile({ t, gw, gh, onSelect, tt, dim = false, sel = false }) {
+  const x0 = t.x + 2.5, y0 = t.y + 2.5, px = gw < 110 ? 9 : 13, maxW = gw - 2 * px;
+  const tops = t.tops || [], hot = tops.length > 0, edge = hot || sel; // 테두리가 있는 타일은 선 두께만큼 안으로
+  const lhOf = (size) => Math.round(size * 1.2);
+  // 이름 — 타일 크기에 맞춘 글자에서 시작해 두 줄 안에 들어갈 때까지 줄인다
+  let fs = Math.round(clampN(Math.sqrt(gw * gh) / 7.6, 12, 24)), lines = [];
+  for (; fs >= 12; fs--) { lines = wrapLabel(t.label, maxW, fs, 99, realW); if (lines.length <= 2 && !lines.hard) break; }
+  if (fs < 12) { fs = 12; lines = wrapLabel(t.label, maxW, fs, 3, realW); }
+  const lh = lhOf(fs), top = 8 + fs, nameLast = top + (lines.length - 1) * lh;
+  const fits = gw > 36 && nameLast + 5 <= gh;
+  const cntInline = fits && realW(lines[lines.length - 1] || "", fs) + realW(` ${t.value}`, fs, 800) <= maxW; // 딜 수: 이름 마지막 줄 뒤에 흐리게
+  const cntBelow = fits && !cntInline && nameLast + lh + 18 <= gh;                                              // 자리가 없으면 다음 줄에
+  const nameEnd = nameLast + (cntBelow ? lh : 0);
+  // 등급 구성 막대 — 오른쪽 아래
+  const total = MIX_KEYS.reduce((s, k) => s + (t.mix?.[k] || 0), 0);
+  const barW = Math.round(clampN(gw * 0.42, 34, 76)), barH = 8, barX = x0 + gw - px - barW, barY = y0 + gh - 10 - barH;
+  const showBar = fits && total > 0 && gh - nameEnd >= 26 && gw >= 60;
+  // 칩 — 이름 아래로 한 줄에 하나. 자리가 모자라면 마지막 자리에 '+n'
+  const chipTop = nameEnd + 9, room = gh - (showBar ? 24 : 7) - chipTop;
+  const slots = fits && hot ? Math.max(0, Math.floor((room + CHIP_GAP) / (CHIP_H + CHIP_GAP))) : 0;
+  const shown = tops.length <= slots ? tops : tops.slice(0, Math.max(0, slots - 1));
+  const chips = slots ? [...shown, ...(shown.length < tops.length ? [`+${tops.length - shown.length}`] : [])] : [];
+  let seg = 0;
+  return (
+    <g
+      className={`treemap-tile plain ${hot ? "hot" : ""} ${sel ? "sel" : ""}`} role="listitem" tabIndex={0} opacity={dim ? 0.45 : 1} aria-current={sel ? "true" : undefined}
+      aria-label={`${t.label} ${t.value}건${hot ? `, 중요도 상위 딜 ${tops.join(", ")}` : ""}`}
+      onClick={() => onSelect?.(t)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(t); } }}
+      onMouseMove={(e) => tt.show(e, t.tooltip)} onMouseLeave={tt.hide}
+      onFocus={(e) => tt.showAt(e.currentTarget, t.tooltip)} onBlur={tt.hide}
+    >
+      <rect className="bg" x={x0 + (edge ? 1 : 0)} y={y0 + (edge ? 1 : 0)} width={Math.max(0, gw - (edge ? 2 : 0))} height={Math.max(0, gh - (edge ? 2 : 0))} rx={edge ? 9 : 10} />
+      {fits && (
+        <text className="nm" style={{ fontWeight: 700, fontSize: fs, letterSpacing: fs > 18 ? "-0.02em" : undefined }}>
+          {lines.map((l, i) => <tspan key={i} x={x0 + px} y={y0 + top + i * lh}>{l}</tspan>)}
+          {cntInline && <tspan className="n" dx={fs * 0.3} style={{ fontWeight: 800 }}>{t.value}</tspan>}
+          {cntBelow && <tspan className="n" x={x0 + px} y={y0 + nameEnd} style={{ fontWeight: 800 }}>{t.value}</tspan>}
+        </text>
+      )}
+      {chips.map((c, i) => {
+        const label = cutTo(c, maxW - 16, CHIP_FS), w = Math.min(maxW, realW(label, CHIP_FS) + 16), y = y0 + chipTop + i * (CHIP_H + CHIP_GAP);
+        return (
+          <g key={i} className="chipg">
+            <rect x={x0 + px} y={y} width={w} height={CHIP_H} rx={CHIP_H / 2} />
+            <text x={x0 + px + 8} y={y + 14.2} style={{ fontSize: CHIP_FS, fontWeight: 700 }}>{label}</text>
+          </g>
+        );
+      })}
+      {showBar && (
+        <g className="mixbar">
+          <clipPath id={`tm-mix-${t.key}`}><rect x={barX} y={barY} width={barW} height={barH} rx={barH / 2} /></clipPath>
+          <g clipPath={`url(#tm-mix-${t.key})`}>
+            {MIX_KEYS.map((k) => {
+              const n = t.mix[k] || 0; if (!n) return null;
+              const w = (n / total) * barW, x = barX + seg; seg += w;
+              return <rect key={k} x={x} y={barY} width={w + 0.5} height={barH} fill={MIX_VAR[k]} className={k === "none" ? "mix-none" : undefined} />;
+            })}
+          </g>
+        </g>
+      )}
     </g>
   );
 }
@@ -417,7 +494,7 @@ export function GradeStackBars({ rows, onSelect, labelW = 132 }) {
                   const last = pi === parts.length - 1;
                   const d = barPath(x, y, Math.max(0, segW - (last ? 0 : 2)), barH, 4, last);
                   x += segW;
-                  return <path key={k} d={d} fill={k === "none" ? "var(--g-none)" : gradeVar(k)} />;
+                  return <path key={k} d={d} fill={MIX_VAR[k]} className={k === "none" ? "mix-none" : undefined} />;
                 })}
                 <text x={x + 8} y={y + barH / 2 + 4}>{total}</text>
               </g>

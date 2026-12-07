@@ -23,6 +23,16 @@ export const gradeDist = (grades = []) => {
   return out;
 };
 
+/* 전략관점 — 딜의 주 접점 니즈(needs 의 첫 번째)와 그 아래 키워드(need_sub). 니즈가 없으면 null.
+   { need, sub, text: "묶음 › 키워드" } — 정의에 없는 id 는 건너뛴다 */
+export function needPath(meta, deal) {
+  const defs = meta?.needs || [];
+  const need = (deal?.needs || []).map((id) => defs.find((n) => n.id === id)).find(Boolean);
+  if (!need) return null;
+  const sub = need.subs?.find((s) => s.id === deal.need_sub) || null;
+  return { need, sub, text: sub ? `${need.name} › ${sub.name}` : need.name };
+}
+
 export function catName(meta, cat, sub) {
   const c = meta?.categories.find((x) => x.id === cat);
   if (!c) return cat || "-";
@@ -138,6 +148,13 @@ const STAFF_HIDDEN = ["/bi", "/feed", "/people"];
 export function canOpen(me, path) {
   const role = roleOf(me);
   if (role === "admin") return true;
-  if (role === "exec") return path === "/exec" || /^\/deals\/\d+\/?$/.test(path);
+  // 경영진: 대시보드 · Executive BI · 거기서 여는 딜 상세(216번)
+  if (role === "exec") return path === "/" || path === "/exec" || /^\/deals\/\d+\/?$/.test(path);
   return !STAFF_HIDDEN.some((p) => path === p || path.startsWith(p + "/"));
 }
+
+/* 중요도 순위 상위 n건의 딜 id — 순위 번호(priority)가 작은 순. 지운 딜 때문에 번호에 빈 자리가 있어도 '앞에서 n건'으로 센다.
+   대시보드 딜 맵(상위 딜이 든 묶음 강조)과 아카이브(상위 딜 줄 강조)가 같이 쓴다 */
+export const TOP_PRIORITY = 5;
+export const topPriorityIds = (deals, n = TOP_PRIORITY) =>
+  new Set((deals || []).filter((d) => d.priority != null).sort((a, b) => a.priority - b.priority || a.id - b.id).slice(0, n).map((d) => d.id));

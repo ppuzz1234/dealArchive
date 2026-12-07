@@ -1,5 +1,5 @@
 /* ============================================================
-   DealArchive — Design system (PLUS 브랜드 오렌지 악센트 · BI 대시보드)
+   Project Beyond — Design system (PLUS 브랜드 오렌지 악센트 · BI 대시보드)
    라이트/다크 두 모드를 토큰으로 정의. 차트 색은 --g-* (등급, 순서형 단일 색 램프 — 라이트 남색 · 다크 틸),
    --s1/--s2 (비교 시리즈), --seq-* (히트맵) 만 사용한다.
    ============================================================ */
@@ -23,7 +23,8 @@
   --good: #0a7d1f;
 
   /* 등급 — A(진함) → C(옅음), 남색 한 계열 */
-  --g-A: #14315e;
+  --m-A: #2f7d5b; --m-Bp: #8dba95; --m-B: #e2c36f; --m-C: #d7a592; --m-none: #d9d4ca; --m-none-line: transparent; /* 등급 색 — 기본 = 세이지(210번). 테마별 값은 아래 [data-grade] */
+  --g-A: #14315e; --pick: #14315e; --pick-ink: #ffffff;
   --g-Bp: #2f5fa8;
   --g-B: #86abdc;
   --g-C: #cfdff2;
@@ -59,7 +60,7 @@
     --txt: #eaf1f5; --txt-2: #9daab8; --txt-3: #6b7784;
     --accent: #f37321; --accent-ink: #f89b6c; --accent-soft: rgba(243, 115, 33, 0.14);
     --danger: #eb6263; --good: #53c556;
-    --g-A: #cdeee6; --g-Bp: #7ccbb9; --g-B: #1f7f73; --g-C: #1a5750; --g-none: #262d37;
+    --pick: #cdeee6; --pick-ink: #10151b; --g-A: #cdeee6; --g-Bp: #7ccbb9; --g-B: #1f7f73; --g-C: #1a5750; --g-none: #262d37;
     --g-ink-A: #10151b; --g-ink-Bp: #10151b; --g-ink-B: #ffffff; --g-ink-C: #ffffff;
     --s1: #4fb8a4; --s2: #e76624;
     --seq-1: #123f3a; --seq-2: #17504a; --seq-3: #1d6a61; --seq-4: #23877a; --seq-5: #4fae9c; --seq-6: #7ccbb9; --seq-7: #cdeee6;
@@ -76,7 +77,7 @@
   --txt: #eaf1f5; --txt-2: #9daab8; --txt-3: #6b7784;
   --accent: #f37321; --accent-ink: #f89b6c; --accent-soft: rgba(243, 115, 33, 0.14);
   --danger: #eb6263; --good: #53c556;
-  --g-A: #cdeee6; --g-Bp: #7ccbb9; --g-B: #1f7f73; --g-C: #1a5750; --g-none: #262d37;
+  --pick: #cdeee6; --pick-ink: #10151b; --g-A: #cdeee6; --g-Bp: #7ccbb9; --g-B: #1f7f73; --g-C: #1a5750; --g-none: #262d37;
   --g-ink-A: #10151b; --g-ink-Bp: #10151b; --g-ink-B: #ffffff; --g-ink-C: #ffffff;
   --s1: #4fb8a4; --s2: #e76624;
   --seq-1: #123f3a; --seq-2: #17504a; --seq-3: #1d6a61; --seq-4: #23877a; --seq-5: #4fae9c; --seq-6: #7ccbb9; --seq-7: #cdeee6;
@@ -94,7 +95,7 @@
   --txt: #eaf1f5; --txt-2: #9daab8; --txt-3: #6b7784;
   --accent: #f37321; --accent-ink: #f89b6c; --accent-soft: rgba(243, 115, 33, 0.14);
   --danger: #eb6263; --good: #53c556;
-  --g-A: #cce3fd; --g-Bp: #84b9f3; --g-B: #338ced; --g-C: #1757ac; --g-none: #333b46;
+  --pick: #cce3fd; --pick-ink: #0b0b0b; --g-A: #cce3fd; --g-Bp: #84b9f3; --g-B: #338ced; --g-C: #1757ac; --g-none: #333b46;
   --g-ink-A: #0b0b0b; --g-ink-Bp: #0b0b0b; --g-ink-B: #ffffff; --g-ink-C: #ffffff;
   --s1: #338ced; --s2: #e76624;
   --seq-1: #0e3d7e; --seq-2: #0f4a96; --seq-3: #1b64be; --seq-4: #257de0; --seq-5: #519ced; --seq-6: #84b9f3; --seq-7: #cce3fd;
@@ -152,7 +153,7 @@ a.brand:hover .brand-name { color: var(--accent-ink); }
 .nav .count { margin-left: auto; font-size: 12.5px; color: var(--txt-3); font-weight: 500; }
 .nav svg { width: 19px; height: 19px; flex: none; }
 
-/* 딜 등록 독려(딜소싱 마감 D-1·당일 미등록) — 글자색과 D-day 배지로만 강조 */
+/* 상품 등록 독려(딜소싱 마감 D-1·당일 미등록) — 글자색과 D-day 배지로만 강조 */
 .nav a.nudge { color: var(--accent-ink); font-weight: 700; }
 .nav a .dday { margin-left: auto; }
 .nav a.nudge .dday { animation: nudge-pulse 1.8s ease-in-out infinite; }
@@ -345,6 +346,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .seg button { border: 0; background: transparent; padding: 0 12px; height: 34px; cursor: pointer; color: var(--txt-2); font-weight: 600; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--accent-soft); color: var(--accent-ink); }
+/* 대시보드 딜 맵의 관점 고르기 — 고른 관점을 강조색으로 채워 한눈에 구분한다 */
+.view-seg button { height: 32px; padding: 0 14px; font-size: 13px; transition: background 0.16s, color 0.16s; }
+.view-seg button:not(.on):hover { background: var(--panel-2); color: var(--txt); }
+.view-seg button.on { background: var(--accent); color: #fff; font-weight: 700; cursor: default; }
 
 /* ---------- 카드/그리드 ---------- */
 .card { background: var(--panel); border: 1px solid var(--card-line); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -361,7 +366,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .g-main { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 /* 대시보드 딜 맵 줄 — g-main 과 같은 비율. 가치 관점(.wide)에서는 옆 카드가 폭 0 으로 접히며 사라지고 딜 맵이 전체 폭을 쓴다 */
 .dash-map { display: flex; align-items: stretch; }
-.dash-map-main { flex: 1.65 1 0; min-width: 0; }
+.dash-map-main { flex: 1.45 1 0; min-width: 0; }
 .dash-map-side { flex: 1 1 0; min-width: 0; display: flex; margin-left: 16px; overflow: hidden; transition: flex-grow .32s ease, margin-left .32s ease, opacity .2s ease, visibility 0s; }
 .dash-map-side > .card { flex: 1; min-width: 0; }
 .dash-map.wide .dash-map-side { flex-grow: 0; margin-left: 0; opacity: 0; visibility: hidden; transition: flex-grow .32s ease, margin-left .32s ease, opacity .2s ease, visibility 0s .32s; }
@@ -456,10 +461,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 /* ---------- 탐색기 ---------- */
 .explorer { display: grid; grid-template-columns: 322px minmax(0, 1fr); gap: 16px; align-items: start; min-height: calc(100vh - 170px); }
 /* 왼쪽 패널(고정 위치 138px + 패널 높이)이 페이지 끝에서도 제목줄 밑으로 밀려 들어가지 않게 아래 여백을 줄인다 */
-.content:has(.explorer) { padding-bottom: 32px; }
+.content:has(.dash-map) { max-width: 1720px; } /* 대시보드도 FHD 폭을 쓴다(204번) */
+.content:has(.explorer) { padding-bottom: 32px; max-width: 1720px; } /* 아카이브는 다른 화면보다 넓게 — 필터 드롭다운이 한 줄에 들어가도록(194번) */
+.explorer .filters { gap: 6px; }
+.explorer .filters input[type="search"] { flex: 1 1 110px; min-width: 110px; max-width: 200px; }
+.explorer .filters .sel { padding-left: 10px; padding-right: 8px; gap: 4px; }
 /* 왼쪽 고정 패널(분류 맵 + 지표 평균) — 목록을 스크롤해도 자리를 지킨다. 화면이 낮으면 패널 안에서 스크롤 */
 /* 아카이브 제목줄 — 스크롤해도 상단 검색줄(68px) 바로 아래에 고정. 분류 경로는 제목 오른쪽 */
 .ex-head { position: sticky; top: 68px; z-index: 15; align-items: center; margin: -12px -40px 14px; padding: 10px 40px 12px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); }
+.ex-title .back-dash { align-self: center; gap: 4px; padding-left: 8px; border-radius: 999px; }
 .ex-title { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; min-width: 0; }
 .ex-side { position: sticky; top: 138px; display: grid; gap: 14px; max-height: calc(100vh - 154px); overflow-y: auto; scrollbar-width: thin; }
 .ex-side .card-head { padding: 16px 18px 0; align-items: center; }
@@ -504,6 +514,62 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .deal-rows { display: grid; gap: 10px; }
 .deal-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto auto; align-items: center; gap: 18px; padding: 14px 20px; transition: border-color 0.18s, box-shadow 0.18s; }
 .deal-row:hover { border-color: var(--accent-line); box-shadow: var(--shadow-lg); }
+/* 중요도 5위 이내 — 아카이브의 줄은 주황 테두리, 대시보드 딜 맵의 범례 표시 */
+/* 선이 테두리를 따라 달리던 것은 여러 줄 · 타일에서 한꺼번에 움직여 어수선했다(198번) → 테두리는 멈춘 주황 그라데이션으로 두고,
+   바깥으로 번지는 은은한 빛만 천천히 숨 쉬듯 밝아졌다 어두워진다. 모든 줄 · 타일이 같은 박자로 움직인다 */
+@keyframes hot-breathe { from { box-shadow: 0 0 0 0 rgba(243, 115, 33, 0); } to { box-shadow: 0 0 16px 1px rgba(243, 115, 33, 0.34); } }
+.deal-row.top { position: relative; border-color: transparent; animation: hot-breathe 2.6s ease-in-out infinite alternate; }
+.deal-row.top::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: linear-gradient(115deg, #ffc98a 0%, #f37321 38%, #ff9a3c 62%, #ffd2a0 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+@media (prefers-reduced-motion: reduce) { .deal-row.top { animation: none; } }
+/* 등급 색 테마 — html[data-grade] (context.jsx gradeTheme). 속성이 붙기 전의 :root 기본값은 세이지.
+   .sw[data-grade] 는 테마 고르기 단추 안의 견본이라, 고르지 않은 테마의 색도 보여야 해서 같은 값을 한 번 더 건다 */
+[data-grade="signal"] { --m-A: #1f9d57; --m-Bp: #93cf5c; --m-B: #f2c230; --m-C: #ec9c8c; --m-none: #cfc9bf; --m-none-line: transparent; }
+[data-grade="sage"] { --m-A: #2f7d5b; --m-Bp: #8dba95; --m-B: #e2c36f; --m-C: #d7a592; --m-none: #d9d4ca; --m-none-line: transparent; }
+[data-grade="focus"] { --m-A: #1f9d57; --m-Bp: #6f716f; --m-B: #a9a7a1; --m-C: #d6d2ca; --m-none: var(--panel); --m-none-line: var(--line-strong); }
+/* 등급 배지 · 등급으로 칠하는 차트(--g-*)도 같은 테마 색을 쓴다(209번) — 아카이브 · 최근 활동 · 심사 보드 · 딜 상세 등 앱 전체.
+   밝은/어두운 화면의 --g-* 정의(:root[data-theme]…)와 무게가 같고 더 뒤에 있어 이 값이 이긴다. 글자색은 면 색에 맞춘 것 */
+:root[data-grade] { --g-A: var(--m-A); --g-Bp: var(--m-Bp); --g-B: var(--m-B); --g-C: var(--m-C); }
+:root[data-grade="signal"] { --g-ink-A: #ffffff; --g-ink-Bp: #17330a; --g-ink-B: #3d2f00; --g-ink-C: #111111; }
+:root[data-grade="sage"] { --g-ink-A: #ffffff; --g-ink-Bp: #12301f; --g-ink-B: #3d3110; --g-ink-C: #111111; }
+:root[data-grade="focus"] { --g-ink-A: #ffffff; --g-ink-Bp: #ffffff; --g-ink-B: #1c1c1a; --g-ink-C: #111111; }
+i.mix-none { box-shadow: inset 0 0 0 1px var(--m-none-line); }
+path.mix-none, rect.mix-none { stroke: var(--m-none-line); stroke-width: 1; }
+.gt-pick button { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; font-size: 13px; }
+.gt-pick .sw { display: inline-flex; border-radius: 4px; overflow: hidden; }
+.gt-pick .sw i { width: 6px; height: 14px; display: block; }
+.gt-pick .sw i:nth-child(1) { background: var(--m-A); } .gt-pick .sw i:nth-child(2) { background: var(--m-Bp); }
+.gt-pick .sw i:nth-child(3) { background: var(--m-B); } .gt-pick .sw i:nth-child(4) { background: var(--m-C); }
+.gt-pick button.on { background: var(--panel-2); color: var(--txt); box-shadow: inset 0 -2px 0 var(--txt); }
+.av-theme { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); justify-items: start; }
+.av-theme-head { display: grid; gap: 3px; font-size: 13px; color: var(--txt-3); }
+.av-theme-head b { font-size: 14px; color: var(--txt); }
+/* 대시보드 딜 맵(무채색 타일) — 중요도 상위 딜이 든 타일만 흰 면 + 얇은 주황 테두리 + 딜 이름 칩, 오른쪽 아래에 등급 구성 막대 */
+.treemap-tile.plain .bg { fill: var(--panel-2); }
+.treemap-tile.plain.hot .bg { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+.treemap-tile.plain.sel .bg { stroke: var(--txt); stroke-width: 2; } /* 아카이브 분류 맵에서 고른 소분류 */
+.treemap-tile.plain:hover rect.bg, .treemap-tile.plain:focus-visible rect.bg { filter: brightness(0.97); }
+.treemap-tile.plain .nm { fill: var(--txt); }
+.treemap-tile.plain .nm .n { fill: var(--txt-3); }
+.treemap-tile.plain .chipg rect { fill: var(--accent); }
+.treemap-tile.plain .chipg text { fill: #fff; }
+.legend .tm-hot-key i { background: var(--accent); }
+.legend .tm-mix-key { color: var(--txt-3); }
+.legend .mx-top-key i { width: 11px; height: 11px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 3px var(--accent); }
+/* 아카이브 '중요도' 보기 — 줄 맨 왼쪽의 끌기 손잡이. 끄는 동안 잡은 줄은 떠 보이고 나머지 줄은 비켜 준다 */
+.deal-row.has-grip { grid-template-columns: 32px 64px minmax(0, 1fr) auto auto auto; padding-left: 8px; gap: 14px; }
+.prio-grip { display: grid; place-items: center; width: 32px; height: 100%; min-height: 56px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--txt-3); cursor: grab; touch-action: none; transition: background 0.15s, color 0.15s; }
+.prio-grip:hover, .prio-grip:focus-visible { background: var(--panel-2); color: var(--txt); }
+.prio-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.prio-rows.dragging { user-select: none; }
+.prio-rows.dragging .prio-item:not(.lifted) { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.prio-rows.dragging .deal-row { pointer-events: none; }
+.prio-rows.dragging .prio-grip { pointer-events: auto; cursor: grabbing; }
+.prio-item.lifted .deal-row { border-color: var(--accent); box-shadow: var(--shadow-lg); }
+.prio-item.lifted .prio-grip { color: var(--accent); }
 .deal-row .path { font-size: 13px; color: var(--txt-3); }
 .deal-row h4 { font-size: 15px; line-height: 1.35; margin-top: 1px; }
 .deal-row .desc { color: var(--txt-2); font-size: 13px; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -513,7 +579,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .deal-row .fact small { font-size: 12px; font-weight: 600; color: var(--txt-3); }
 .deal-row .end { display: flex; flex-direction: column; gap: 6px; width: 72px; font-size: 13px; color: var(--txt-3); }
 @media (max-width: 1560px) { .deal-row .fact.wide { display: none; } }
-@media (max-width: 1240px) { .deal-row { grid-template-columns: 64px minmax(0, 1fr) auto; } .deal-row .facts, .deal-row .end { display: none; } }
+@media (max-width: 1240px) { .deal-row { grid-template-columns: 64px minmax(0, 1fr) auto; } .deal-row .facts, .deal-row .end { display: none; } } @media (max-width: 1240px) { .deal-row.has-grip { grid-template-columns: 32px 64px minmax(0, 1fr) auto; } }
 .deal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .deal-card { display: flex; flex-direction: column; gap: 10px; padding: 18px; transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s; }
 .deal-card:hover { border-color: var(--accent-line); transform: translateY(-2px); box-shadow: var(--shadow-lg); }
@@ -678,7 +744,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 }
 .scale button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
 .scale button.fill { background: color-mix(in srgb, var(--s1) 18%, var(--panel)); border-color: color-mix(in srgb, var(--s1) 40%, var(--line)); }
-/* 딜 등록의 '내 등급' — A · B+ · B · C · TBD 다섯 칸을 같은 폭으로(위의 지표 점수 단추와 같은 모양) */
+/* 상품 등록의 '내 등급' — A · B+ · B · C · TBD 다섯 칸을 같은 폭으로(위의 지표 점수 단추와 같은 모양) */
 .grade-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .grade-pick button {
   height: 38px; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--panel); cursor: pointer;
@@ -1103,7 +1169,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 /* 딜 상세 — 좌우 키로 넘기는 동안 본문은 이전 딜을 흐리게 남겨 둔다(빈 화면으로 깜빡이지 않게) */
 .deal-body.stale { opacity: 0.45; pointer-events: none; transition: opacity 0.12s 0.08s; }
 
-/* 딜 상세의 6대 지표 — 범례와 차트 사이 빈 공간을 줄인다(딜 아카이브 지표 평균 타일과 같은 손질) */
+/* 딜 상세의 6대 지표 — 범례와 차트 사이 빈 공간을 줄인다(아카이브 지표 평균 타일과 같은 손질) */
 .detail-radar { margin: -22px 0 -14px; }
 /* 딜 상세 오른쪽 열 — 스크롤을 따라온다(top 은 화면 코드가 열 높이에 맞춰 넣는다). 한 열로 접히는 폭에서는 끈다 */
 .detail-rail { position: sticky; top: 76px; align-self: start; }
@@ -1144,6 +1210,13 @@ html.xbi-on, html.xbi-on body { overflow: hidden; overscroll-behavior: none; }
   background: var(--bg); touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+/* 넓은 화면: 접힌 메뉴(68px) 오른쪽만 덮는다. 펼쳐진 메뉴에서 들어올 때는 메뉴가 접히는 시간(0.22s)에 맞춰 왼쪽 끝이 따라온다 — Shell.jsx --xbi-from */
+@media (min-width: 921px) {
+  .xbi { left: 68px; animation: xbi-in 0.22s ease; }
+  .xbi-exit { display: none; }
+  @keyframes xbi-in { from { left: var(--xbi-from, 68px); } }
+}
+@media (min-width: 921px) and (prefers-reduced-motion: reduce) { .xbi { animation: none; } }
 .xbi input { user-select: text; -webkit-user-select: text; }
 .xbi-scroll, .xbi .nf-scroll, .xbi .chart-table, .xbi .popover { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .xbi-head { display: flex; align-items: center; gap: 16px; height: 68px; padding: 0 28px; }
@@ -1634,14 +1707,14 @@ button.xbi-chip.warn { cursor: pointer; border-color: var(--accent-line); color:
 .rt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .rt-tile { border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--panel); }
 .rt-tile.lead { border-color: var(--accent); }
-.rt-tile.chosen { border-color: var(--g-A); box-shadow: inset 0 0 0 1px var(--g-A); }
+.rt-tile.chosen { border-color: var(--pick); box-shadow: inset 0 0 0 1px var(--pick); }
 .rt-tile.dropped { background: var(--panel-2); }
 .rt-tile.dropped .rt-top b { color: var(--txt-3); text-decoration: line-through; }
 .rt-top { display: flex; align-items: center; gap: 8px; }
 .rt-top b { font-size: 15px; }
 .rt-state { margin-left: auto; flex: none; font-size: 12.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: var(--panel-2); color: var(--txt-2); white-space: nowrap; }
 .rt-state.lead { background: var(--accent-soft); color: var(--accent-ink); }
-.rt-state.chosen { background: var(--g-A); color: var(--g-ink-A); }
+.rt-state.chosen { background: var(--pick); color: var(--pick-ink); }
 .rt-state.dropped { background: transparent; border: 1px dashed var(--line-strong); color: var(--txt-3); }
 .rt-reason { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--txt-2); white-space: pre-line; overflow-wrap: anywhere; flex: 1; }
 .rt-reason.none { color: var(--txt-3); }
@@ -1664,6 +1737,6 @@ button.xbi-chip.warn { cursor: pointer; border-color: var(--accent-line); color:
 .rt-marks { display: inline-flex; gap: 4px; }
 .rt-mark { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--txt-2); white-space: nowrap; }
 .rt-mark.lead { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
-.rt-mark.chosen { border-color: var(--g-A); background: var(--g-A); color: var(--g-ink-A); }
+.rt-mark.chosen { border-color: var(--pick); background: var(--pick); color: var(--pick-ink); }
 .rt-mark.dropped { border-style: dashed; color: var(--txt-3); opacity: 0.6; text-decoration: line-through; }
 @media (max-width: 760px) { .rt-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -38,6 +38,7 @@ export const api = {
   ownerGrades: (by) => req(`/deals/owner-grades${by ? `?by=${by}` : ""}`),
   ownerGradeCounts: () => req("/deals/owner-grade-counts"),
   deal: (id) => req(`/deals/${id}`),
+  setPriority: (ids) => req("/deals/priority", { method: "PUT", body: { ids } }),
   drafts: () => req("/drafts"),                                   // 내 임시저장 목록 [{ id, name, saved_at }]
   draft: (id) => req(`/drafts/${id}`),                            // 한 건 + data
   saveDraft: (id, d) => req(`/drafts/${id}`, { method: "PUT", body: d }),

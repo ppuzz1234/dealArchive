@@ -5,7 +5,7 @@ import { wrap, HttpError, currentUserId, requireUser, clean } from "../lib/http.
 import { similarDeals } from "../lib/similarity.js";
 import { maskDeal } from "../lib/visibility.js";
 import { canManage } from "../lib/auth.js";
-import { METRICS, GRADES, STATUSES, STAGES, NEEDS, isValidCategory, REGIONS, scoreToGrade } from "../taxonomy.js";
+import { METRICS, GRADES, STATUSES, STAGES, NEEDS, isValidCategory, isValidNeedSub, REGIONS, scoreToGrade } from "../taxonomy.js";
 
 const r = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 10 } });
@@ -20,7 +20,7 @@ const PEER_VOTES_SQL = `(select count(*) from votes v where v.deal_id = d.id and
 const DEAL_SELECT = `
   select d.id, d.no, d.name, d.summary, d.structure, d.cases, d.risks, d.category, d.subcategory, d.region,
          d.vehicle, d.sourcing_model, d.target_return, d.horizon, d.liquidity_terms, d.min_ticket,
-         d.grade_reason, d.next_action, d.tags, d.metrics, d.metrics_estimated, d.status, d.stage, d.needs, d.owner_id,
+         d.grade_reason, d.next_action, d.tags, d.metrics, d.metrics_estimated, d.status, d.stage, d.needs, d.need_sub, d.priority, d.owner_id,
          to_char(d.review_date, 'YYYY-MM-DD') as review_date, d.created_at, d.updated_at,
          u.name as owner_name,
          (select count(*) from votes v where v.deal_id = d.id)::int as vote_count,
@@ -94,10 +94,21 @@ function normalize(body, { partial }) {
     if (!Array.isArray(body.needs) || body.needs.some((n) => !NEEDS.some((x) => x.id === n))) throw new HttpError(400, "니즈 값이 올바르지 않습니다");
     out.needs = [...new Set(body.needs)];
   }
+  // 전략관점 키워드 — 주 접점 니즈의 키워드인지는 니즈를 아는 쪽(등록 · 수정)에서 본다(needSubFor)
+  if ("need_sub" in body) out.need_sub = clean(body.need_sub) || null;
   if ("review_date" in body) out.review_date = clean(body.review_date);
   if (!partial && !out.name) throw new HttpError(400, "상품명은 필수입니다");
   if (partial && "name" in out && !out.name) throw new HttpError(400, "상품명은 비울 수 없습니다");
   return out;
+}
+
+/* 키워드(need_sub)를 주 접점 니즈에 맞춘다 — 보낸 키워드가 그 니즈의 것이 아니면 400,
+   니즈만 바꿔 예전 키워드가 맞지 않게 되면 비운다. d = normalize 결과, before = 지금 저장된 값(등록이면 없음) */
+function needSubFor(d, before) {
+  const primary = ("needs" in d ? d.needs : before?.needs || [])[0];
+  if ("need_sub" in d) {
+    if (d.need_sub && !isValidNeedSub(primary, d.need_sub)) throw new HttpError(400, "키워드가 주 접점 니즈와 맞지 않습니다");
+  } else if ("needs" in d && before?.need_sub && !isValidNeedSub(primary, before.need_sub)) d.need_sub = null;
 }
 
 const validGrade = (g) => GRADES.some((x) => x.id === g);
@@ -110,6 +121,23 @@ r.get("/", wrap(async (req, res) => {
   if (req.query.status) { params.push(req.query.status); where = ` where d.status = $${params.length}`; }
   const { rows } = await query(`${DEAL_SELECT}${where} order by d.id`, params);
   res.json(rows.map((d) => maskDeal(d, userId)));
+}));
+
+// ---------- 중요도 순위 바꾸기 (아카이브 '중요도' 보기에서 줄을 끌어다 놓을 때) ----------
+/* body.ids = 화면에 보이던 딜을 새 순서대로(가장 중요한 것부터). 그 딜들이 지금 차지한 순위 번호들을 작은 것부터 새 순서에 다시 나눠 준다.
+   필터로 일부만 보고 옮겨도 보이지 않던 딜의 순위는 그대로다. 새 딜은 맨 뒤 번호로 들어온다(POST /). */
+r.put("/priority", wrap(async (req, res) => {
+  requireUser(req);
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number) : [];
+  if (ids.length < 2 || ids.some((n) => !Number.isInteger(n) || n <= 0) || new Set(ids).size !== ids.length) throw new HttpError(400, "순서를 바꿀 딜 목록이 올바르지 않습니다");
+  await db.tx(async (t) => {
+    const { rows } = await t.query("select id, priority from deals where id = any($1::int[]) for update", [ids]);
+    if (rows.length !== ids.length) throw new HttpError(404, "딜을 찾을 수 없습니다. 화면을 새로 고쳐 주세요");
+    if (rows.some((d) => d.priority == null)) throw new HttpError(409, "아직 순위가 없는 딜이 있습니다. 화면을 새로 고쳐 주세요");
+    const slots = rows.map((d) => d.priority).sort((a, b) => a - b);
+    await t.query("update deals d set priority = x.p from unnest($1::int[], $2::int[]) as x(id, p) where d.id = x.id", [ids, slots]);
+  });
+  res.json({ ok: true });
 }));
 
 // ---------- 묶음별 담당자 등급 평균 (대시보드 딜 맵 색) ----------
@@ -127,7 +155,7 @@ r.get("/owner-grades", wrap(async (req, res) => {
 }));
 
 // ---------- 담당자 등급별 딜 수 (대시보드 A등급 수 · 등급 분포) ----------
-/* { total: { A, B+, B, C, none }, byCategory: { [대분류 id]: 같은 모양 } } — none 은 담당자 등급이 없는 딜.
+/* { total: { A, B+, B, C, none }, byCategory: { [대분류 id]: 같은 모양 }, byNeed: { [니즈 id | none]: 같은 모양 } } — none 은 담당자 등급이 없는 딜.
    시트의 등급(= 담당자 등급)과 같은 수가 누구에게나 보이도록 비공개 담당자 등급도 건수에 넣는다(lib/visibility.js 의 두 번째 예외).
    어느 딜이 어떤 등급인지는 내려보내지 않는다. */
 r.get("/owner-grade-counts", wrap(async (req, res) => {
@@ -137,13 +165,20 @@ r.get("/owner-grade-counts", wrap(async (req, res) => {
       group by 1, 2`
   );
   const blank = () => ({ A: 0, "B+": 0, B: 0, C: 0, none: 0 });
-  const total = blank(), byCategory = {};
+  const total = blank(), byCategory = {}, byNeed = {};
   for (const x of rows) {
     if (!(x.g in total)) continue;
     total[x.g] += x.n;
     (byCategory[x.k] ||= blank())[x.g] += x.n;
   }
-  res.json({ total, byCategory });
+  // 주 접점 니즈(needs 의 첫 번째)별 — 대시보드 전략관점 딜 맵의 등급 구성 막대. 니즈가 없는 딜은 'none'
+  const need = await query(
+    `select coalesce(d.needs[1], 'none') as k, coalesce(v.grade, 'none') as g, count(*)::int as n
+       from deals d left join votes v on v.deal_id = d.id and v.user_id = d.owner_id
+      group by 1, 2`
+  );
+  for (const x of need.rows) if (x.g in total) (byNeed[x.k] ||= blank())[x.g] += x.n;
+  res.json({ total, byCategory, byNeed });
 }));
 
 // ---------- 상세 (투표·Q&A·첨부·유사 딜 포함) ----------
@@ -181,18 +216,20 @@ r.get("/:id", wrap(async (req, res) => {
 r.post("/", wrap(async (req, res) => {
   const userId = requireUser(req);
   const d = normalize(req.body || {}, { partial: false });
+  needSubFor(d, null);
   const grade = req.body?.grade;
   if (grade && !validGrade(grade)) throw new HttpError(400, "등급은 A, B+, B, C 중 하나입니다");
   const id = await db.tx(async (t) => {
     const ins = await t.query(
       `insert into deals(name, summary, structure, cases, risks, category, subcategory, region, vehicle, sourcing_model,
                          target_return, horizon, liquidity_terms, min_ticket, grade_reason, next_action, tags, metrics,
-                         metrics_estimated, status, owner_id, review_date, plan, slides)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,false,'review',$19,coalesce($20::date, current_date),$21,$22)
+                         metrics_estimated, status, owner_id, review_date, plan, slides, needs, need_sub, priority)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,false,'review',$19,coalesce($20::date, current_date),$21,$22,$23,$24,
+               (select coalesce(max(priority), 0) + 1 from deals))
        returning id`,
       [d.name, d.summary, d.structure, d.cases, d.risks, d.category, d.subcategory, d.region, d.vehicle, d.sourcing_model,
        d.target_return, d.horizon, d.liquidity_terms, d.min_ticket, d.grade_reason, d.next_action, d.tags,
-       JSON.stringify(d.metrics), userId, d.review_date || null, d.plan ?? null, d.slides ?? null]
+       JSON.stringify(d.metrics), userId, d.review_date || null, d.plan ?? null, d.slides ?? null, d.needs ?? null, d.need_sub ?? null]
     );
     const newId = ins.rows[0].id;
     if (grade) await t.query("insert into votes(deal_id, user_id, grade) values ($1,$2,$3)", [newId, userId, grade]);
@@ -207,6 +244,7 @@ r.put("/:id", wrap(async (req, res) => {
   const id = Number(req.params.id);
   const before = await loadDeal(id, userId);
   const d = normalize(req.body || {}, { partial: true });
+  needSubFor(d, before);
   // 아카이브로 옮기면 담당자 등급이 모두에게 공개되므로(lib/visibility.js) 상태는 담당자만 바꾼다
   if ("status" in d && d.status !== before.status && before.owner_id != null && !(await canManage(before.owner_id, userId))) {
     throw new HttpError(403, "딜 상태는 담당자(또는 관리자)만 바꿀 수 있습니다");

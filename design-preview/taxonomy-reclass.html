@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>분류 재정리 초안 — 전략관점 · 상품관점</title>
+<style>
+  :root { --bg: #f4f2ed; --panel: #fffefb; --panel-2: #efece5; --line: #e2ddd2; --txt: #1b1a17; --txt-2: #55514a; --txt-3: #86817a; --accent: #f37321; --new: #1f7a54; --new-bg: #e3f1e9; --mv: #a4500b; --mv-bg: #fdebd9; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #12161b; --panel: #1a2027; --panel-2: #222a33; --line: #2f3944; --txt: #eef1f4; --txt-2: #b9c1ca; --txt-3: #8792a0; --new: #7fd1a8; --new-bg: #173527; --mv: #f3b27c; --mv-bg: #3c2814; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 14px/1.55 Pretendard, "Malgun Gothic", system-ui, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 19px; margin: 44px 0 6px; letter-spacing: -0.01em; }
+  p.lead { color: var(--txt-2); margin: 0 0 14px; max-width: 900px; }
+  .note { color: var(--txt-3); font-size: 13px; margin: 6px 0 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 760px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12.5px; color: var(--txt-3); font-weight: 600; background: var(--panel-2); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.grp { font-weight: 700; font-size: 15px; white-space: nowrap; }
+  td.grp small { display: block; font-weight: 500; font-size: 12.5px; color: var(--txt-3); }
+  td.n { font-variant-numeric: tabular-nums; color: var(--txt-3); white-space: nowrap; }
+  .sub { font-weight: 600; white-space: nowrap; }
+  .deals { color: var(--txt-2); }
+  .deals span { display: inline-block; margin: 0 10px 2px 0; }
+  .deals span i { font-style: normal; color: var(--txt-3); font-size: 12px; margin-right: 3px; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+  .tag.new { background: var(--new-bg); color: var(--new); }
+  .tag.mv { background: var(--mv-bg); color: var(--mv); }
+  .mvd { color: var(--mv); font-weight: 600; }
+  .was { color: var(--txt-3); }
+  .arrow { color: var(--txt-3); margin: 0 4px; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
+  .kpis div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; }
+  .kpis b { font-size: 20px; display: block; }
+  .kpis span { color: var(--txt-3); font-size: 12.5px; }
+  ul.ask { margin: 8px 0 0; padding-left: 20px; color: var(--txt-2); }
+  ul.ask li { margin: 4px 0; }
+  .filter { display: flex; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; }
+  .filter button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--txt-2); cursor: pointer; }
+  .filter button.on { background: var(--txt); color: var(--bg); border-color: var(--txt); }
+</style>
+</head>
+<body>
+<main>
+  <h1>분류 재정리 초안</h1>
+  <p class="lead">팀장 키워드 12개(패밀리 · 증여 · Passion · 디지털 · 라이프스타일 · 웰니스 · 블록체인 · 글로벌 · 해외부동산 · GP Stake · EFM · AI)를 두 관점에 나눠 넣은 안입니다. 두 관점 모두 2단(묶음 → 하위)이고, 딜 49건을 각각 한 곳에 배치했습니다. 화면 · 데이터는 아직 바꾸지 않았습니다.</p>
+  <div class="kpis" id="kpis"></div>
+
+  <h2>1. 상품관점 — 무엇에 투자하는가</h2>
+  <p class="note">대분류는 10개 그대로(AI 신설, 두 개 합침). AI 를 따로 두고, "사모시장 · GP"는 GP Stake(하위에 EFM)로 좁혔습니다. 그래서 갈 곳이 없어진 브랜드 지분 딜은 Passion 쪽으로 옮겼습니다. <span class="tag new">신설</span> 새로 만든 칸 · <span class="tag mv">이동</span> 다른 대분류에서 온 딜</p>
+  <div class="card scroll"><table id="prod"></table></div>
+
+  <h2>2. 전략관점 — 고객이 무엇을 원하는가</h2>
+  <p class="note">7개 → 5개. 지난번 제안한 묶음 그대로이고, 딜은 지금의 주 접점 니즈를 기준으로 하위 키워드에 나눴습니다. 묶음을 옮긴 딜은 1건(Gymshark)입니다.</p>
+  <div class="card scroll"><table id="strat"></table></div>
+
+  <h2>3. 딜 49건 재배치</h2>
+  <div class="filter" id="filter"></div>
+  <div class="card scroll"><table id="all"></table></div>
+
+  <h2>4. 정해 주실 것</h2>
+  <ul class="ask">
+    <li><b>AI 의 범위</b> — 확실한 AI 딜은 1건(PLUS AI 컴퓨트 인컴)입니다. PQC 전환 프라이빗 펀드(양자내성암호)를 함께 넣어 "AI · 딥테크"로 잡았는데, AI 만 남기려면 이 딜은 갈 곳을 따로 정해야 합니다.</li>
+    <li><b>브랜드 지분 4건</b>(프라이탁 · 브랜디멜빌, Gymshark, 잠든 명품 브랜드 깨우기) — Passion · 라이프스타일 아래 "브랜드 지분"으로 옮겼습니다. GP Stake 에 남기려면 대분류 이름을 다시 넓혀야 합니다.</li>
+    <li><b>리퀴드 얼터너티브 + 실물자산 · 원자재 합치기</b> — 둘 다 상장 · 유동성 있는 대체 자산이라 합쳤습니다(3건 + 2건). 따로 두길 원하면 대분류는 11개가 됩니다.</li>
+    <li><b>부동산 시큐리티 토큰</b> — 기초자산 기준으로 해외부동산에 두었습니다. 디지털 · 블록체인으로 볼 수도 있습니다.</li>
+    <li><b>PLUS FO 플랫폼(EAM · EFM)</b> — 이름에 EFM 이 있지만 패밀리오피스 서비스라 패밀리 솔루션에 두었습니다.</li>
+    <li><b>Philanthropy 2건</b>(탄소제거 · 석탄 조기폐쇄) — 전략관점에서 "패밀리 · 승계" 아래에 넣었습니다. 가문의 사회 환원이라는 뜻이지만 딜 내용은 기후 인프라라 어색하면 따로 둘 수 있습니다.</li>
+  </ul>
+</main>
+<script>
+// [no, 이름, 지금 상품 대분류, 지금 니즈(주 접점), 새 상품 대분류, 새 소분류, 새 전략 묶음, 새 키워드]
+const D = [
+ [1,"ABF 에버그린 펀드","크레딧·구조화","꾸준한 현금흐름","credit","자산담보대출(ABF)","income","사모대출 · 구조화"],
+ [2,"스포츠 구단 지분 펀드","패션자산·IP","희귀한 가치 추구","passion","스포츠","life","Passion"],
+ [3,"로열티 펀드","패션자산·IP","꾸준한 현금흐름","passion","로열티 · 음악","income","로열티"],
+ [4,"구리 실물보유 신탁","실물자산·원자재","변동성 방어","liquid","원자재 · 금속","safe","분산(비상관 자산)"],
+ [5,"버퍼 ETF","리퀴드 얼터너티브","변동성 방어","liquid","버퍼 · 옵션 전략","safe","변동성 방어"],
+ [6,"RILA (등록형 지수연동 연금)","보험·연금","안정적 장기투자","ins","연금","safe","연금 · 보험"],
+ [7,"매니지드 퓨처스 복제 ETF (DBMF)","리퀴드 얼터너티브","변동성 방어","liquid","매니지드 퓨처스","safe","변동성 방어"],
+ [8,"캣본드(재해채권) 펀드","크레딧·구조화","변동성 방어","credit","보험연계증권(ILS)","safe","분산(비상관 자산)"],
+ [9,"GP 지분(운용사 지분) 펀드","사모시장·GP","새로운 기회 선점","gp","GP 지분","growth","GP Stake · EFM"],
+ [10,"비트코인 프리미엄 인컴 ETF (BITA)","디지털자산","꾸준한 현금흐름","digital","크립토 인컴","income","디지털 · AI 인컴"],
+ [11,"공·사모 혼합 신용 ETF (PRIV)","크레딧·구조화","꾸준한 현금흐름","credit","사모신용","income","사모대출 · 구조화"],
+ [12,"140/40 확장형 주식 전략","리퀴드 얼터너티브","변동성 방어","liquid","롱숏 · 확장 전략","safe","변동성 방어"],
+ [13,"Yellow Cake 우라늄","실물자산·원자재","새로운 기회 선점","liquid","원자재 · 금속","growth","신산업 · 전환"],
+ [14,"폴란드 PKO SRT","크레딧·구조화","꾸준한 현금흐름","credit","은행 리스크이전(SRT)","income","사모대출 · 구조화"],
+ [15,"음악 저작권료 ABS","패션자산·IP","꾸준한 현금흐름","passion","로열티 · 음악","income","로열티"],
+ [16,"튀르키예 DPR 유동화","크레딧·구조화","꾸준한 현금흐름","credit","유동화 · ABS","income","사모대출 · 구조화"],
+ [17,"아람코 Jafurah 리스백","인프라·에너지전환","안정적 장기투자","infra","에너지 인프라","safe","장기 보유"],
+ [18,"인도네시아 INA 유료도로","인프라·에너지전환","안정적 장기투자","infra","교통 인프라","safe","장기 보유"],
+ [19,"스톡홀름 BECCS 탄소제거","인프라·에너지전환","Philanthropy","infra","탈탄소 · 전환","family","Philanthropy"],
+ [20,"사우디 SRC RMBS","크레딧·구조화","꾸준한 현금흐름","credit","유동화 · ABS","income","사모대출 · 구조화"],
+ [21,"필리핀 석탄 조기폐쇄 ETM","인프라·에너지전환","Philanthropy","infra","탈탄소 · 전환","family","Philanthropy"],
+ [22,"선·후순위 사모신용 토큰 볼트","디지털자산","새로운 기회 선점","digital","토큰화 신용","growth","디지털 · 블록체인"],
+ [23,"K-자산 무기한 선물 마켓 볼트","디지털자산","새로운 기회 선점","digital","온체인 마켓","growth","디지털 · 블록체인"],
+ [24,"갤러리 인수형 사모펀드","패션자산·IP","희귀한 가치 추구","passion","미술 · 갤러리","life","Passion"],
+ [25,"목표값 도달형 외화보험","보험·연금","안정적 장기투자","ins","외화보험","safe","연금 · 보험"],
+ [26,"부동산 시큐리티 토큰","부동산·레저","새로운 기회 선점","re","토큰화 부동산","growth","디지털 · 블록체인"],
+ [27,"HNW 컬렉터 보험 (가칭)","보험·연금","상속 · 증여","ins","손해보험","family","자산 보전"],
+ [28,"스트라디바리우스 신디케이트","패션자산·IP","희귀한 가치 추구","passion","악기 · 컬렉터블","life","Passion"],
+ [29,"위성 리스백","인프라·에너지전환","안정적 장기투자","infra","우주 · 방산","safe","장기 보유"],
+ [30,"PLUS 오너스 클럽 1호","부동산·레저","희귀한 가치 추구","re","호스피탈리티 · 웰니스","life","웰니스 · 레저"],
+ [31,"PLUS 두바이 트로피 1호","부동산·레저","희귀한 가치 추구","re","해외 주거","life","라이프스타일"],
+ [32,"PLUS 목적성 증여 플랜","WM 솔루션·플랫폼","상속 · 증여","family","증여 · 승계","family","증여"],
+ [33,"PLUS 디지털 패밀리오피스","WM 솔루션·플랫폼","상속 · 증여","family","패밀리오피스","family","패밀리오피스"],
+ [34,"PLUS FO 플랫폼 (EAM · EFM)","WM 솔루션·플랫폼","상속 · 증여","family","패밀리오피스","family","패밀리오피스"],
+ [35,"프라이탁 · 브랜디멜빌 지분","사모시장·GP","희귀한 가치 추구","passion","브랜드 지분","life","라이프스타일"],
+ [36,"Gymshark 소수지분 성장투자","사모시장·GP","새로운 기회 선점","passion","브랜드 지분","life","웰니스 · 레저"],
+ [37,"PLUS AI 컴퓨트 인컴","크레딧·구조화","꾸준한 현금흐름","ai","AI 인프라 · 컴퓨트","income","디지털 · AI 인컴"],
+ [38,"PLUS 롱제비티 연금펀드","보험·연금","안정적 장기투자","ins","연금","safe","연금 · 보험"],
+ [39,"PLUS 집 지분 나눔 (HEI)","부동산·레저","안정적 장기투자","re","주택 지분(HEI)","safe","장기 보유"],
+ [40,"고가주택 맞춤 종신연금","보험·연금","꾸준한 현금흐름","ins","연금","income","연금"],
+ [41,"PLUS 컬처카드 1호","패션자산·IP","희귀한 가치 추구","passion","악기 · 컬렉터블","life","Passion"],
+ [42,"PLUS EFM Challenge (Emerging Fund Manager)","사모시장·GP","새로운 기회 선점","gp","EFM","growth","GP Stake · EFM"],
+ [43,"PLUS 솔라 브릿지 1호","인프라·에너지전환","꾸준한 현금흐름","infra","에너지 인프라","income","인프라 대출"],
+ [44,"CIP Green Credit Fund II","인프라·에너지전환","꾸준한 현금흐름","infra","에너지 인프라","income","인프라 대출"],
+ [45,"CIP Credit Opportunities Fund","인프라·에너지전환","꾸준한 현금흐름","infra","에너지 인프라","income","인프라 대출"],
+ [46,"Climate Investor Two","인프라·에너지전환","새로운 기회 선점","infra","탈탄소 · 전환","growth","신산업 · 전환"],
+ [47,"PLUS PQC 전환 프라이빗 펀드","사모시장·GP","새로운 기회 선점","ai","딥테크 지분","growth","AI · 딥테크"],
+ [48,"PLUS UFORCE 1호","인프라·에너지전환","새로운 기회 선점","infra","우주 · 방산","growth","신산업 · 전환"],
+ [49,"잠든 명품 브랜드 깨우기","사모시장·GP","희귀한 가치 추구","passion","브랜드 지분","life","라이프스타일"],
+];
+// 새 상품 대분류: id → [이름, 설명, 예전 이름(같은 묶음으로 보는 것), 신설?, 소분류 순서, 신설 소분류]
+const P = {
+  credit: ["크레딧 · 구조화", "이름 · 하위 그대로", ["크레딧·구조화"], false, ["자산담보대출(ABF)", "사모신용", "유동화 · ABS", "은행 리스크이전(SRT)", "보험연계증권(ILS)"], []],
+  infra: ["인프라 · 에너지전환", "이름 · 하위 그대로", ["인프라·에너지전환"], false, ["에너지 인프라", "교통 인프라", "탈탄소 · 전환", "우주 · 방산"], []],
+  passion: ["Passion · 라이프스타일", "예전 패션자산 · IP + 브랜드 지분", ["패션자산·IP"], false, ["스포츠", "로열티 · 음악", "미술 · 갤러리", "악기 · 컬렉터블", "브랜드 지분"], ["브랜드 지분"]],
+  re: ["해외부동산", "예전 부동산 · 레저", ["부동산·레저"], false, ["호스피탈리티 · 웰니스", "해외 주거", "주택 지분(HEI)", "토큰화 부동산"], []],
+  digital: ["디지털 · 블록체인", "예전 디지털자산", ["디지털자산"], false, ["크립토 인컴", "토큰화 신용", "온체인 마켓"], []],
+  ai: ["AI · 딥테크", "새 대분류", [], true, ["AI 인프라 · 컴퓨트", "딥테크 지분"], ["AI 인프라 · 컴퓨트", "딥테크 지분"]],
+  gp: ["GP Stake", "예전 사모시장 · GP 를 좁힘", ["사모시장·GP"], false, ["GP 지분", "EFM"], []],
+  ins: ["보험 · 연금", "이름 · 하위 그대로", ["보험·연금"], false, ["연금", "외화보험", "손해보험"], []],
+  family: ["패밀리 솔루션", "예전 WM 솔루션 · 플랫폼", ["WM 솔루션·플랫폼"], false, ["증여 · 승계", "패밀리오피스"], []],
+  liquid: ["리퀴드 얼터너티브 · 원자재", "두 대분류를 합침", ["리퀴드 얼터너티브", "실물자산·원자재"], false, ["버퍼 · 옵션 전략", "매니지드 퓨처스", "롱숏 · 확장 전략", "원자재 · 금속"], []],
+};
+// 새 전략 묶음: id → [이름, 설명, 예전 니즈(같은 묶음으로 보는 것), 키워드 순서]
+const S = {
+  family: ["패밀리 · 승계", "가문의 자산을 지키고 넘겨주는 일", ["상속 · 증여", "Philanthropy"], ["증여", "패밀리오피스", "자산 보전", "Philanthropy"]],
+  life: ["라이프스타일 · Passion", "갖고 싶고 누리고 싶은 것", ["희귀한 가치 추구"], ["Passion", "라이프스타일", "웰니스 · 레저"]],
+  growth: ["새로운 기회", "신산업 · 새 시장을 먼저", ["새로운 기회 선점"], ["디지털 · 블록체인", "AI · 딥테크", "GP Stake · EFM", "신산업 · 전환"]],
+  income: ["꾸준한 현금흐름", "정기적으로 들어오는 수입", ["꾸준한 현금흐름"], ["사모대출 · 구조화", "인프라 대출", "로열티", "디지털 · AI 인컴", "연금"]],
+  safe: ["안정 · 방어", "오래 맡기고, 흔들릴 때 버티는 자산", ["안정적 장기투자", "변동성 방어"], ["장기 보유", "연금 · 보험", "변동성 방어", "분산(비상관 자산)"]],
+};
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const pMoved = (d) => !P[d[4]][2].includes(d[2]);
+const sMoved = (d) => !S[d[6]][2].includes(d[3]);
+
+function groupTable(el, defs, gi, si, moved, subHead, newSubs) {
+  let h = `<tr><th>묶음</th><th>${subHead}</th><th>딜</th><th>건수</th></tr>`;
+  for (const [id, def] of Object.entries(defs)) {
+    const subs = def[def.length === 6 ? 4 : 3], list = D.filter((d) => d[gi] === id);
+    subs.forEach((sub, i) => {
+      const ds = list.filter((d) => d[si] === sub);
+      const isNew = newSubs(def).includes(sub);
+      h += `<tr>${i === 0 ? `<td class="grp" rowspan="${subs.length}">${esc(def[0])}${def[3] === true ? '<span class="tag new">신설</span>' : ""}<small>${esc(def[1])} · ${list.length}건</small></td>` : ""}
+        <td class="sub">${esc(sub)}${isNew && def[3] !== true ? '<span class="tag new">신설</span>' : ""}</td>
+        <td class="deals">${ds.map((d) => `<span${moved(d) ? ' class="mvd"' : ""}><i>${d[0]}</i>${esc(d[1])}${moved(d) ? '<span class="tag mv">이동</span>' : ""}</span>`).join("") || '<span class="was">아직 없음</span>'}</td>
+        <td class="n">${ds.length}</td></tr>`;
+    });
+  }
+  el.innerHTML = h;
+}
+groupTable(document.getElementById("prod"), P, 4, 5, pMoved, "소분류", (def) => def[5]);
+groupTable(document.getElementById("strat"), S, 6, 7, sMoved, "키워드", () => []);
+
+const pm = D.filter(pMoved).length, sm = D.filter(sMoved).length;
+document.getElementById("kpis").innerHTML = [[D.length, "딜"], ["10 → " + Object.keys(P).length, "상품관점 대분류"], ["7 → " + Object.keys(S).length, "전략관점 묶음"], [pm, "상품관점에서 대분류가 바뀌는 딜"], [sm, "전략관점에서 묶음이 바뀌는 딜"]]
+  .map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+
+let mode = "all";
+function renderAll() {
+  const rows = D.filter((d) => mode === "all" || (mode === "p" && pMoved(d)) || (mode === "s" && sMoved(d)));
+  document.getElementById("all").innerHTML = `<tr><th>No.</th><th>딜</th><th>상품관점 (지금 → 안)</th><th>전략관점 (지금 → 안)</th></tr>` + rows.map((d) => `<tr>
+    <td class="n">${d[0]}</td><td><b>${esc(d[1])}</b></td>
+    <td><span class="was">${esc(d[2])}</span><span class="arrow">→</span><span${pMoved(d) ? ' class="mvd"' : ""}>${esc(P[d[4]][0])}</span> › ${esc(d[5])}${pMoved(d) ? '<span class="tag mv">이동</span>' : ""}</td>
+    <td><span class="was">${esc(d[3])}</span><span class="arrow">→</span><span${sMoved(d) ? ' class="mvd"' : ""}>${esc(S[d[6]][0])}</span> › ${esc(d[7])}${sMoved(d) ? '<span class="tag mv">이동</span>' : ""}</td></tr>`).join("");
+  document.getElementById("filter").innerHTML = [["all", `전체 ${D.length}`], ["p", `상품관점 이동 ${pm}`], ["s", `전략관점 이동 ${sm}`]]
+    .map(([id, t]) => `<button data-m="${id}" class="${mode === id ? "on" : ""}">${t}</button>`).join("");
+}
+document.getElementById("filter").addEventListener("click", (e) => { const m = e.target.dataset?.m; if (m) { mode = m; renderAll(); } });
+renderAll();
+</script>
+</body>
+</html>

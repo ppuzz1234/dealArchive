@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context.jsx";
 import { api } from "../api.js";
-import { ATTRACT_IDS, EASE_IDS, SCHEDULE_KINDS, avg, canOpen, catName, consensus, ddayOf, fmtDate, fmtDday, fmtMD, groupScore, roleOf, routeText, scoreOf, stageOf } from "../lib.js";
+import { ATTRACT_IDS, EASE_IDS, SCHEDULE_KINDS, avg, needPath, catName, consensus, ddayOf, fmtDate, fmtDday, fmtMD, groupScore, routeText, scoreOf, stageOf } from "../lib.js";
 import { DealDiffs } from "../components/Diffs.jsx";
 import { InternalOpinions, PartnerOpinions } from "../components/Opinions.jsx";
 import { ISSUE_STAGES, IssueState, IssueThread, dueText, issueCatName, issueState, needsExec } from "../components/Issues.jsx";
@@ -161,7 +161,8 @@ export default function ExecBI() {
     body = (
       <>
         <header className="xbi-head">
-          {roleOf(me) !== "exec" && <button type="button" className="btn ghost xbi-exit" onClick={() => nav(canOpen(me, "/bi") ? "/bi" : "/")} title={canOpen(me, "/bi") ? "대시보드2 로 돌아가기" : "대시보드로 돌아가기"}><Icon name="back" width={16} />나가기</button>}
+          {/* 넓은 화면에서는 왼쪽의 접힌 메뉴로 나간다. 메뉴가 서랍으로 바뀌는 좁은 화면에서만 이 단추를 보인다(styles.css) */}
+          <button type="button" className="btn ghost xbi-exit" onClick={() => nav("/")} title="대시보드로 돌아가기"><Icon name="back" width={16} />나가기</button>
           <div className="xbi-title"><b>Executive BI</b><span>사업 포트폴리오 {all.length}건</span></div>
           <div className="xbi-tabs" role="tablist" aria-label="화면">
             {VIEWS.map((name, i) => (
@@ -537,7 +538,7 @@ function ExecPanel({ deal, meta, issues, onIssue, pos, dir, onStep, ...sheet }) 
   const head = (
     <>
       <div className="xsh-title">
-        <div className="muted">{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)} · 담당 {deal._owner}</div>
+        <div className="muted">{catName(meta, deal.category)} · {catName(meta, deal.category, deal.subcategory)}{needPath(meta, deal) ? ` | ${needPath(meta, deal).text}` : ""} · 담당 {deal._owner}</div>
         <h2>{deal.name}</h2>
         {at < 0 && <p className="bi-note">현재 <b>{stages.find((s) => s.id === deal._stage)?.name}</b> 상태입니다.</p>}
         {pos.n > 1 && (

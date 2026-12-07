@@ -1,8 +1,9 @@
-/* 썸네일(프로필 사진) 바꾸기 — 위쪽 담당자 이름 옆 톱니바퀴에서 연다.
+/* 썸네일(프로필 사진) 바꾸기 + 등급 색 테마 고르기 — 위쪽 담당자 이름 옆 톱니바퀴에서 연다.
+   등급 색 테마는 누르는 즉시 적용되고 사용자별로 이 브라우저에 기억된다(저장 단추와 무관 — context.jsx gradeTheme).
    사진을 넣는 방법 세 가지: 붙여넣기(Ctrl+V) · 파일 선택 · 끌어다 놓기.
    올리기 전에 브라우저에서 가운데를 정사각형으로 잘라 SIZE px 로 줄인다 — 서버에는 작은 그림(data URL)만 저장된다. */
 import { useEffect, useRef, useState } from "react";
-import { useApp } from "../context.jsx";
+import { GRADE_THEME_NAMES, useApp } from "../context.jsx";
 import { api } from "../api.js";
 import { Modal } from "./ui.jsx";
 
@@ -29,7 +30,7 @@ async function toSquare(file) {
 }
 
 export default function AvatarEditor({ user, onClose }) {
-  const { run, reloadUsers } = useApp();
+  const { run, reloadUsers, gradeTheme, setGradeTheme } = useApp();
   const [img, setImg] = useState(user.avatar || null); // 미리보기(data URL) — null 이면 이름 글자
   const [dirty, setDirty] = useState(false);
   const [over, setOver] = useState(false);
@@ -63,7 +64,7 @@ export default function AvatarEditor({ user, onClose }) {
   };
 
   return (
-    <Modal title={`${user.name}님의 썸네일`} onClose={onClose}
+    <Modal title={`${user.name}님의 썸네일 · 등급 색`} onClose={onClose}
       footer={<>
         {img && <button type="button" className="btn ghost" style={{ marginRight: "auto" }} onClick={() => { setImg(null); setDirty(true); setErr(null); }}>기본으로 되돌리기</button>}
         <button type="button" className="btn" onClick={onClose}>취소</button>
@@ -81,6 +82,16 @@ export default function AvatarEditor({ user, onClose }) {
         </div>
       </div>
       {err && <p className="av-err" role="alert">{err}</p>}
+      <div className="av-theme">
+        <div className="av-theme-head"><b>등급 색 테마</b><span>누르면 바로 바뀌고, 이 브라우저에 {user.name}님 것으로 기억됩니다</span></div>
+        <div className="seg gt-pick" role="radiogroup" aria-label="등급 색 테마">
+          {GRADE_THEME_NAMES.map(([id, name, title]) => (
+            <button key={id} type="button" role="radio" aria-checked={gradeTheme === id} className={gradeTheme === id ? "on" : ""} onClick={() => setGradeTheme(id)} title={title}>
+              <span className="sw" data-grade={id} aria-hidden="true"><i /><i /><i /><i /></span>{name}
+            </button>
+          ))}
+        </div>
+      </div>
     </Modal>
   );
 }

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>딜 맵 — 안 1-4 세부 시안</title>
+<!-- 요청 202번: treemap-importance-v1-variants.html 의 안 1-4(등급 배지형)를 바탕으로 한 비슷한 안 세 가지의 미리보기(화면만).
+     대분류별 딜 수는 2026-12-07 화면 기준, 등급 구성과 중요도 상위 5건은 보기용 예시다. 실제 화면 코드와는 연결되어 있지 않다. -->
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #fffdfb; --panel-2: #f0ede7; --line: #e4dfd6; --line-strong: #d3cdc2;
+    --txt: #1b1a17; --txt-2: #55514a; --txt-3: #8b867d;
+    --accent: #f37321; --accent-ink: #b24a0c; --accent-soft: #fbeadb; --accent-mid: #f8b784;
+    --gA: #14305f; --gBp: #2f5ea8; --gB: #88a9de; --gC: #cddcf0; --gN: #e6e2da;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.5 Pretendard, "Pretendard Variable", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 28px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .lead { color: var(--txt-2); margin: 0 0 6px; }
+  .note { color: var(--txt-3); font-size: 13px; margin: 0 0 22px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .opt { min-width: 0; }
+  .opt-head { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 8px; flex-wrap: wrap; }
+  .opt-head b { font-size: 18px; letter-spacing: -0.01em; }
+  .opt-head span { color: var(--txt-2); font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px 20px; }
+  .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .card-head h3 { margin: 0; font-size: 16px; }
+  .seg { margin-left: auto; display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; font-size: 13px; font-weight: 600; color: var(--txt-2); }
+  .seg span { padding: 6px 13px; } .seg span + span { border-left: 1px solid var(--line); }
+  .seg .on { background: var(--accent); color: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--txt-2); margin-bottom: 10px; min-height: 20px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .legend .dim { color: var(--txt-3); }
+  .map { position: relative; height: 340px; }
+  .tile { position: absolute; border-radius: 10px; padding: 10px 12px; overflow: hidden; display: flex; flex-direction: column; background: var(--panel-2); color: var(--txt); }
+  .nm { font-weight: 700; letter-spacing: -0.02em; line-height: 1.18; word-break: keep-all; }
+  .nm small { font-size: 1em; font-weight: 800; opacity: 0.5; margin-left: 2px; }
+  .cnt { font-weight: 800; line-height: 1; margin-top: auto; letter-spacing: -0.02em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .chip { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--accent); color: #fff; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .mix { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; display: flex; }
+  .mix i { height: 100%; }
+  .why { margin: 10px 4px 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--txt-2); display: grid; gap: 3px; }
+  .why b { color: var(--txt); }
+
+  /* 기준: 1-4 등급 배지형 — 띠 없이 평균 등급 배지, 주황은 얇은 테두리와 칩 */
+  .tile.hot { background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent); }
+  .gb { min-width: 30px; height: 24px; padding: 0 7px; border-radius: 7px; display: inline-grid; place-items: center; font-size: 12.5px; font-weight: 800; flex: none; }
+  .foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+  .foot .cnt { margin: 0 auto 0 0; }
+
+  /* 1-4-B 가벼운 칩형 — 배지를 이름 줄로 올리고, 칩은 흰 바탕에 주황 글자, 타일은 아주 연한 주황 */
+  .b .tile.hot { background: #fff7ef; box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .b .chip { background: #fff; color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent-mid); }
+  .head { display: flex; align-items: flex-start; gap: 8px; }
+  .head .nm { flex: 1; min-width: 0; }
+
+  /* 1-4-C 배지 + 구성형 — 배지 옆에 등급 구성을 작은 막대로 */
+  .mini { display: flex; width: 64px; height: 8px; border-radius: 99px; overflow: hidden; background: var(--line); margin-bottom: 8px; }
+  .mini i { height: 100%; }
+  .c .tile.narrow .mini { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>딜 맵 — 안 1-4 세부 시안</h1>
+  <p class="lead">안 1-4(등급 배지형)를 기준으로 비슷한 안 세 가지를 더 만들었습니다. 차이는 ① 딜 수의 크기 ② 배지의 자리 ③ 칩의 무게 ④ 등급 구성을 덧붙이는가입니다.</p>
+  <p class="note">대분류별 딜 수는 12-07 화면 기준이고, 등급 구성과 중요도 상위 5건은 보기용 예시입니다. 타일을 눌러도 이동하지 않는 그림입니다.</p>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+const G = { A: "var(--gA)", "B+": "var(--gBp)", B: "var(--gB)", C: "var(--gC)", N: "var(--gN)" };
+const INK = { A: "#fff", "B+": "#fff", B: "#14233f", C: "#14233f", N: "#4b463f" };
+const CATS = [
+  ["인프라·에너지전환", 10, "B", [2, 5, 0, 3, 0], ["위성 리스백"]],
+  ["크레딧·구조화", 7, "B", [2, 1, 1, 3, 0], ["ABF 에버그린 펀드"]],
+  ["패션자산·IP", 6, "B+", [2, 2, 2, 0, 0], ["스트라디바리우스 신디케이트"]],
+  ["사모시장·GP", 6, "B", [0, 1, 3, 2, 0], []],
+  ["보험·연금", 5, "B+", [0, 4, 1, 0, 0], []],
+  ["부동산·레저", 4, "B+", [2, 0, 0, 2, 0], ["PLUS 오너스 클럽 1호", "PLUS 두바이 트로피 1호"]],
+  ["리퀴드 얼터너티브", 3, "B", [0, 1, 0, 2, 0], []],
+  ["WM 솔루션·플랫폼", 3, "B+", [0, 1, 0, 0, 2], []],
+  ["디지털자산", 3, "B+", [1, 2, 0, 0, 0], []],
+  ["실물자산·원자재", 2, "A", [1, 1, 0, 0, 0], []],
+].map(([name, n, grade, mix, top]) => ({ name, n, grade, mix, top, w: Math.sqrt(n) }));
+const KEYS = ["A", "B+", "B", "C", "N"];
+function squarify(items, x, y, w, h) {
+  const total = items.reduce((s, i) => s + i.w, 0), out = [];
+  let rest = items.map((i) => ({ i, a: (i.w / total) * w * h }));
+  const worst = (row, side) => { const s = row.reduce((t, r) => t + r.a, 0); return Math.max(...row.map((r) => Math.max((side * side * r.a) / (s * s), (s * s) / (side * side * r.a)))); };
+  while (rest.length) {
+    const side = Math.min(w, h); let row = [rest[0]], k = 1;
+    while (k < rest.length && worst([...row, rest[k]], side) <= worst(row, side)) row.push(rest[k++]);
+    const s = row.reduce((t, r) => t + r.a, 0), thick = s / side; let off = 0;
+    for (const r of row) { const len = r.a / thick;
+      out.push(w >= h ? { ...r.i, x, y: y + off, w: thick, h: len } : { ...r.i, x: x + off, y, w: len, h: thick }); off += len; }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    rest = rest.slice(k);
+  }
+  return out;
+}
+const fsOf = (t) => Math.max(12.5, Math.min(24, Math.sqrt(t.w * t.h) / 7.6));
+const box = (t) => `left:${t.x + 2.5}px;top:${t.y + 2.5}px;width:${t.w - 5}px;height:${t.h - 5}px;`;
+const tall = (t) => t.h > 125;
+const hot = (t) => (t.top.length ? "hot" : "");
+const mix = (t) => `<div class="mix">${t.mix.map((v, i) => (v ? `<i style="flex:${v};background:${G[KEYS[i]]}"></i>` : "")).join("")}</div>`;
+const chips = (t) => (t.top.length ? `<div class="chips">${t.top.map((d) => `<span class="chip">${d}</span>`).join("")}</div>` : "");
+const nameN = (t) => `<div class="nm" style="font-size:${fsOf(t)}px">${t.name}<small> ${t.n}</small></div>`;
+const name = (t) => `<div class="nm" style="font-size:${fsOf(t)}px">${t.name}</div>`;
+const count = (t) => `<div class="cnt" style="font-size:${tall(t) ? fsOf(t) * 1.9 : fsOf(t) * 1.15}px">${t.n}</div>`;
+
+const badge = (t) => `<span class="gb" style="background:${G[t.grade]};color:${INK[t.grade]}">${t.grade}</span>`;
+const mini = (t) => `<span class="mini">${t.mix.map((v, i) => (v ? `<i style="flex:${v};background:${G[KEYS[i]]}"></i>` : "")).join("")}</span>`;
+const RENDER = {
+  o: (t) => `<div class="tile ${hot(t)}" style="${box(t)}">${nameN(t)}${chips(t)}<div class="foot">${badge(t)}</div></div>`,
+  a: (t) => `<div class="tile ${hot(t)}" style="${box(t)}">${name(t)}${chips(t)}<div class="foot">${count(t)}${badge(t)}</div></div>`,
+  b: (t) => `<div class="tile ${hot(t)}" style="${box(t)}"><div class="head">${nameN(t)}${badge(t)}</div>${chips(t)}</div>`,
+  c: (t) => `<div class="tile ${hot(t)} ${t.w < 150 ? "narrow" : ""}" style="${box(t)}">${nameN(t)}${chips(t)}<div class="foot">${mini(t)}${badge(t)}</div></div>`,
+};
+const gl = KEYS.map((k) => `<span><i style="background:${G[k]}"></i>${k === "N" ? "미평가" : k}</span>`).join("");
+const topKey = `<span><i style="background:var(--accent)"></i>중요도 5위 이내 딜</span>`;
+const bd = `<span class="dim">배지 = 평균 등급</span>`;
+const OPTS = [
+  ["o", "기준 · 안 1-4", "띠 없이 평균 등급 배지(오른쪽 아래) · 주황은 얇은 테두리와 칩 · 딜 수는 이름 옆 작게", topKey + bd + gl,
+    ["지난 미리보기에서 고른 모습 그대로입니다."]],
+  ["a", "안 1-4-A · 큰 숫자형", "1-4 에 지금 화면의 큰 딜 수를 왼쪽 아래에 되살림 · 배지는 오른쪽 아래", topKey + bd + gl,
+    ["<b>아래 줄이 “딜 수 — 등급”으로 짝을 이뤄</b> 타일마다 읽는 순서가 같습니다.", "칩이 두 개인 낮은 타일에서는 숫자가 작아집니다."]],
+  ["b", "안 1-4-B · 가벼운 칩형", "배지를 이름 줄 오른쪽으로 올림 · 칩은 흰 바탕에 주황 글자 · 타일은 아주 연한 주황", topKey + bd + gl,
+    ["주황 면이 줄어 가장 차분하고, 타일 아래가 비어 여유가 있습니다.", "칩이 연해져 강조는 1-4 보다 약합니다."]],
+  ["c", "안 1-4-C · 배지 + 구성형", "1-4 의 배지 옆에 등급 구성을 작은 막대로 덧붙임", topKey + `<span class="dim">배지 = 평균 등급 · 작은 막대 = 등급 구성</span>` + gl,
+    ["평균만 남던 1-4 의 약점(몇 건이 A인지 안 보임)을 메웁니다.", "요소가 하나 늘고, 좁은 타일에서는 막대를 숨겨야 합니다."]],
+];
+document.getElementById("grid").innerHTML = OPTS.map(([id, nm, desc, legend, why]) => `
+  <section class="opt ${id}">
+    <div class="opt-head"><b>${nm}</b><span>${desc}</span></div>
+    <div class="card">
+      <div class="card-head"><h3>상품 분류</h3><div class="seg"><span>전략관점</span><span class="on">상품관점</span><span>가치관점</span></div></div>
+      <div class="legend">${legend}</div>
+      <div class="map" data-id="${id}"></div>
+    </div>
+    <ul class="why">${why.map((w) => `<li>· ${w}</li>`).join("")}</ul>
+  </section>`).join("");
+const draw = () => document.querySelectorAll(".map").forEach((m) => { m.innerHTML = squarify(CATS, 0, 0, m.clientWidth, m.clientHeight).map(RENDER[m.dataset.id]).join(""); });
+draw(); addEventListener("resize", draw);
+</script>
+</body>
+</html>

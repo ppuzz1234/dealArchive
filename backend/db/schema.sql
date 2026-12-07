@@ -123,6 +123,13 @@ create table if not exists market_items (
 -- 고객 니즈(BI '전략적 접근') — 딜이 닿는 니즈 id 목록, 첫 번째가 주 접점. 정의는 taxonomy.js NEEDS.
 -- null = 아직 한 번도 지정하지 않음(시트 이관 딜은 기동 시 db/needs-seed.js 로 한 번 채운다), '{}' = 사람이 비움
 alter table deals add column if not exists needs text[];
+-- 중요도 순위(1 = 가장 중요). 화면에 숫자로 보이지는 않고 아카이브의 '중요도' 보기에서 줄 순서로만 쓴다.
+-- 비어 있는 딜은 기동할 때 채운다(bootstrap.js initPriority — 처음에는 평가순으로 1번부터). 줄을 끌어다 놓으면 바뀐다(PUT /api/deals/priority)
+alter table deals add column if not exists priority integer;
+-- 전략관점 키워드(215번) — 주 접점 니즈(needs 의 첫 번째) 아래의 하위 키워드 id (taxonomy.js NEEDS[].subs). null = 미지정
+alter table deals add column if not exists need_sub text;
+-- 한 번만 돌리는 데이터 이관의 기록(bootstrap.js)
+create table if not exists app_migrations (id text primary key, at timestamptz not null default now());
 
 -- 단계별 추진 기록 — 딜이 상품으로 출시될 때까지 단계마다 남기는 의사결정·주요 사항(딜 상세에서 담당자가 관리, BI 세부 패널에 표시)
 -- stage 는 taxonomy.js STAGES 의 id, kind 는 decision(의사결정) | note(주요 사항), noted_on 은 그 일이 있었던 날

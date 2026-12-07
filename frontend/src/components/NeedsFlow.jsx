@@ -117,7 +117,7 @@ function DropMenu({ menu, needName, onPick, onClose }) {
    focusKey: (collapsible 일 때) 바깥에서 범위를 고른 표시 — Executive BI 의 단계 선택. 값이 생기거나 바뀌면 지금 목록에 딜이 있는 니즈만 펼치고 나머지는 접는다.
    값이 비면 고르기 전의 접힘 상태로 되돌린다.
    collapsible: 니즈 묶음을 접었다 폈다 한다(니즈 이름 왼쪽의 + / − · 그 줄 맨 위의 모두 접기/펼치기). 접으면 그 니즈의 딜 줄이 사라진다. guides: 묶음마다 옅은 띠 바탕, 단계 열마다 가는 세로선 — Executive BI 에서 쓴다 */
-export default function NeedsFlow({ list, stages, needs: needDefs, selected, initialPin = null, onDeal, onChange, onOrder, title = "전략적 접근", right, className, collapsible = false, guides = false, focusKey = "" }) {
+export default function NeedsFlow({ list, stages, needs: needDefs, selected, initialPin = null, onDeal, onChange, onOrder, title = "전략적 접근", right, className, collapsible = false, guides = false, focusKey = "", noTable = false }) {
   const [ref, cw] = useWidth();
   const tip = useTooltip();
   const needs = useMemo(() => withNeedColors(needDefs), [needDefs]);
@@ -227,7 +227,7 @@ export default function NeedsFlow({ list, stages, needs: needDefs, selected, ini
         <span><i style={{ background: "var(--txt)" }} />지금 머무는 단계</span>
         <span><i style={{ background: "var(--st-hold)" }} />보류</span>
       </>}
-      table={table}
+      table={noTable ? undefined : table}
     >
       {/* 폭을 재는 div 는 항상 둔다 — 딜이 0건일 때 떼어 내면 폭이 0으로 기록된 채 다시 재지 못해, 필터를 풀어도 그림이 안 나온다 */}
       <div ref={ref} className="nf-scroll">

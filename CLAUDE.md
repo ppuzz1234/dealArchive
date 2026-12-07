@@ -1,6 +1,6 @@
-# DealArchive — Claude 작업 안내
+# Project Beyond(DealArchive) — Claude 작업 안내
 
-PLUS 딜 아카이브(React/Vite 프론트 4699 + Express 백엔드 4700, 로컬은 내장 PGlite, 운영은 Supabase Postgres). 구조와 실행 방법은 [README.md](README.md).
+PLUS 상품 개발 아카이브 — 화면의 이름은 "Project Beyond", 저장소 · 폴더 · DB 스키마 이름은 예전 그대로 dealarchive (React/Vite 프론트 4699 + Express 백엔드 4700, 로컬은 내장 PGlite, 운영은 Supabase Postgres). 구조와 실행 방법은 [README.md](README.md).
 
 ## 요청 히스토리
 
