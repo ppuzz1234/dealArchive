@@ -20,10 +20,13 @@ export default function Shell() {
   });
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
-  /* Executive BI 에서는 메뉴를 늘 접은 모양으로 둔다(216번) — 나가기 단추 대신 접힌 메뉴로 다른 화면에 간다. 기억해 둔 접기 설정은 바꾸지 않는다.
-     BI 화면(.xbi)은 접힌 메뉴 오른쪽을 덮는다. 펼쳐진 메뉴에서 BI 로 들어오면 메뉴가 접히는 움직임에 맞춰 왼쪽 끝이 따라오도록 출발 위치를 알려 준다 */
+  /* Executive BI 에 들어오면 메뉴를 접은 모양으로 시작한다(216번) — 나가기 단추 대신 접힌 메뉴로 다른 화면에 간다. 기억해 둔 접기 설정은 바꾸지 않는다.
+     BI 안에서도 햄버거 단추로 펼치고 접을 수 있다(231번, execOpen) — 이 상태는 기억하지 않아 BI 에 다시 들어오면 접힌 모양부터.
+     BI 화면(.xbi)은 메뉴 오른쪽을 덮는다(펼치면 왼쪽 끝이 따라 움직인다 — styles.css). 펼쳐진 메뉴에서 BI 로 들어오면 메뉴가 접히는 움직임에 맞춰 왼쪽 끝이 따라오도록 출발 위치를 알려 준다 */
   const onExec = loc.pathname === "/exec";
-  const narrow = collapsed || onExec;
+  const [execOpen, setExecOpen] = useState(false);
+  useEffect(() => setExecOpen(false), [loc.pathname]);
+  const narrow = onExec ? !execOpen : collapsed;
   const prevPath = useRef(null);
   useLayoutEffect(() => {
     if (onExec) document.documentElement.style.setProperty("--xbi-from", prevPath.current && prevPath.current !== "/exec" && !collapsed ? "248px" : "68px");
@@ -49,8 +52,8 @@ export default function Shell() {
     <div className={`shell ${narrow ? "collapsed" : ""}`}>
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="side-head">
-          <button className="btn ghost sm side-toggle" onClick={toggleCollapsed} aria-expanded={!narrow} disabled={onExec}
-            aria-label={narrow ? "메뉴 펼치기" : "메뉴 접기"} title={onExec ? "Executive BI 에서는 메뉴가 접혀 있습니다" : collapsed ? "메뉴 펼치기" : "메뉴 접기"}>
+          <button className="btn ghost sm side-toggle" onClick={onExec ? () => setExecOpen((v) => !v) : toggleCollapsed} aria-expanded={!narrow}
+            aria-label={narrow ? "메뉴 펼치기" : "메뉴 접기"} title={narrow ? "메뉴 펼치기" : "메뉴 접기"}>
             <Icon name="menu" width={20} />
           </button>
           <Link to={home} className="brand" aria-label="Project Beyond 홈">

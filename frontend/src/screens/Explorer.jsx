@@ -82,7 +82,7 @@ export default function Explorer() {
       <div className="page-head ex-head">
         <div className="ex-title">
           {fromDash && <button type="button" className="btn sm back-dash" onClick={() => nav("/")} title="대시보드로 돌아가기"><Icon name="back" width={14} />대시보드</button>}
-          <h1>아카이브</h1>
+          <h1>Products Archive</h1>
           <div className="crumbs" aria-label="분류 경로">
             <button onClick={() => set({ cat: "", sub: "" })} className={!cat ? "cur" : ""}>전체 {filtered.length}</button>
             {cat && <><Icon name="chevron" width={12} /><button onClick={() => set({ sub: "" })} className={!sub ? "cur" : ""}>{cat.name}</button></>}

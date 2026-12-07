@@ -164,6 +164,20 @@ create table if not exists drafts (
   primary key (user_id, id)
 );
 
+-- 사람이 추가한 분류 — 딜 등록 · 편집 화면에서 대분류 / 소분류에 새 항목을 더한 것. 기본 목록(src/taxonomy.js)에 합쳐 내려보낸다 — src/lib/categories.js
+-- code 는 deals.category / subcategory 에 저장되는 id(u_ 로 시작), kind 는 category(대분류) | sub(소분류), parent 는 소분류가 속한 대분류의 id.
+-- created_ymdhms(입력 일시, 한국 시간 YYYYMMDDHH24MISS) · created_by · created_by_name(작업자)은 화면에 내려보내지 않고 여기에만 둔다
+create table if not exists custom_categories (
+  id              serial primary key,
+  code            text not null unique,
+  kind            text not null check (kind in ('category', 'sub')),
+  parent          text,
+  name            text not null,
+  created_ymdhms  char(14) not null,
+  created_by      integer references users(id) on delete set null,
+  created_by_name text
+);
+
 -- 경영진 이슈 — 딜마다 생기는 보고 건: 그 딜의 담당자가 경영진에게 올리는 이슈와 그에 대한 경영진의 피드백 — src/routes/exec.js
 -- category 는 taxonomy.js ISSUE_CATEGORIES 의 id(내부업무 · 대관 · 예산 · 계열사 · 인사조직 · 규제). ask 는 경영진에게 요청하는 것, due_on 은 목표일,
 -- deal_id 는 그 이슈가 달린 딜(쓸 때는 필수 — 라우트에서 본다. 딜이 지워지면 null 로 남는다), status 는 open(진행 중) | done(완료)

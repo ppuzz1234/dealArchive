@@ -30,6 +30,7 @@ function threadForm(fields, att) {
 
 export const api = {
   meta: () => req("/meta"),
+  addCategory: (name, parent) => req("/categories", { method: "POST", body: { name, parent: parent || null } }), // parent = 대분류 id 면 소분류
   users: () => req("/users"),
   addUser: (name) => req("/users", { method: "POST", body: { name } }),
   setAvatar: (id, image) => req(`/users/${id}/avatar`, { method: "PUT", body: { image } }),

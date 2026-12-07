@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상품 분류 맵 — 중요 타일 강조 시안(세이지 테마)</title>
+<!-- 요청 225번: 대시보드 "상품 분류" 트리맵에서 중요도 상위 딜이 든 타일(지금: 흰 면 + 주황 테두리)을 더 중요해 보이게 하는 안들의 미리보기(화면만).
+     세이지 등급 색 테마 기준. 분류 이름 · 딜 수 · 상위 딜 이름은 2026-12-07 전략관점 화면 기준, 등급 구성은 보기용 예시다. 실제 화면 코드와는 연결되어 있지 않다. -->
+<style>
+  :root {
+    --bg: #f6f4f0; --panel: #fffefc; --panel-2: #f1eee8; --line: #e6e1d8; --line-strong: #d6d0c4;
+    --txt: #1b1a17; --txt-2: #5c574e; --txt-3: #7a7468;
+    --accent: #e8681a; --accent-ink: #b24a0c; --accent-soft: #fbeadb;
+    --mA: #2f7d5b; --mBp: #8dba95; --mB: #e2c36f; --mC: #d7a592; --mN: #d9d4ca; /* 세이지 */
+    --ink: #1b1a17; --deep: #1f3b2e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.5 "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  .wrap { max-width: 1560px; margin: 0 auto; padding: 28px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .lead { color: var(--txt-2); margin: 0 0 6px; max-width: 980px; }
+  .note { color: var(--txt-3); font-size: 13px; margin: 0 0 22px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 22px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .opt { min-width: 0; }
+  .opt-head { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 8px; flex-wrap: wrap; }
+  .opt-head b { font-size: 18px; letter-spacing: -0.01em; }
+  .opt-head span { color: var(--txt-2); font-size: 14px; }
+  .opt-head em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); padding: 2px 8px; border-radius: 99px; }
+  .card { background: var(--panel); border-radius: 18px; padding: 18px 20px 20px; box-shadow: 0 1px 0 rgba(60,45,20,.04), 0 8px 24px -12px rgba(60,45,20,.14); }
+  .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .card-head h3 { margin: 0; font-size: 16px; }
+  .seg { margin-left: auto; display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; font-size: 13px; font-weight: 600; color: var(--txt-2); }
+  .seg span { padding: 6px 13px; } .seg span + span { border-left: 1px solid var(--line); }
+  .seg .on { background: var(--accent); color: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--txt-2); margin-bottom: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .legend .dim { color: var(--txt-3); }
+  .legend .hotkey i { background: var(--accent); }
+
+  .map { position: relative; height: 350px; }
+  .tile { position: absolute; border-radius: 10px; padding: 9px 13px; overflow: hidden; background: var(--panel-2); color: var(--txt); }
+  .nm { font-weight: 700; font-size: 22px; letter-spacing: -0.02em; line-height: 1.2; word-break: keep-all; }
+  .nm small { font-size: 1em; font-weight: 800; color: var(--txt-3); margin-left: 3px; }
+  .tile.narrow .nm { font-size: 19px; }
+  .chips { display: grid; justify-items: start; gap: 4px; margin-top: 8px; }
+  .chip { font-size: 12px; font-weight: 700; line-height: 20px; height: 20px; padding: 0 8px; border-radius: 99px; background: var(--accent); color: #fff; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .bar { position: absolute; right: 13px; bottom: 10px; width: 76px; height: 8px; border-radius: 99px; overflow: hidden; display: flex; }
+  .tile.narrow .bar { width: 44px; }
+  .bar i { height: 100%; }
+  .why { margin: 10px 4px 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--txt-2); display: grid; gap: 3px; }
+  .why b { color: var(--txt); }
+
+  /* 현재 — 흰 면 + 주황 테두리 */
+  .v0 .tile.hot { background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent); }
+
+  /* 안 1 주황 반전 — 면을 주황으로 채우고 글자 · 칩을 뒤집는다 */
+  .v1 .tile.hot { background: var(--accent); color: #fff; }
+  .v1 .tile.hot .nm small { color: rgba(255,255,255,.72); }
+  .v1 .tile.hot .chip { background: #fff; color: var(--accent-ink); }
+  .v1 .tile.hot .bar { box-shadow: 0 0 0 2px #fff; }
+
+  /* 안 2 블랙 — 먹색 면 + 흰 글자, 칩만 주황 */
+  .v2 .tile.hot { background: var(--ink); color: #fff; }
+  .v2 .tile.hot .nm small { color: rgba(255,255,255,.55); }
+  .v2 .hotkey i { background: var(--ink); }
+
+  /* 안 3 딥 세이지 — 세이지 테마의 초록을 아주 짙게 한 면, 칩은 주황 */
+  .v3 .tile.hot { background: var(--deep); color: #fff; }
+  .v3 .tile.hot .nm small { color: rgba(255,255,255,.55); }
+  .v3 .tile.hot .bar { box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); }
+  .v3 .hotkey i { background: var(--deep); }
+
+  /* 안 4 블랙 테두리 — 흰 면 + 굵은 먹색 테두리, 주황은 칩에만 */
+  .v4 .tile.hot { background: var(--panel); box-shadow: inset 0 0 0 2.5px var(--ink); }
+  .v4 .hotkey i { background: var(--panel); box-shadow: inset 0 0 0 2px var(--ink); }
+
+  /* 안 5 블랙 이름 띠 — 이름 줄만 먹색 띠로, 아래는 흰 면 */
+  .v5 .tile.hot { background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--ink); padding-top: 0; }
+  .v5 .tile.hot .nm { background: var(--ink); color: #fff; margin: 0 -13px; padding: 9px 13px 9px; }
+  .v5 .tile.hot .nm small { color: rgba(255,255,255,.55); }
+  .v5 .tile.hot .chips { margin-top: 10px; }
+  .v5 .hotkey i { background: var(--ink); }
+
+  /* 안 6 연한 주황 면 — 반전보다 순하게: 연한 주황 면 + 주황 테두리 + 주황 이름 */
+  .v6 .tile.hot { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+  .v6 .tile.hot .nm { color: var(--accent-ink); }
+  .v6 .tile.hot .nm small { color: var(--accent-ink); opacity: .6; }
+  .v6 .tile.hot .bar { box-shadow: 0 0 0 2px var(--panel); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>상품 분류 맵 — 중요 타일 강조 시안</h1>
+  <p class="lead">중요도 5위 이내 딜이 든 분류 타일을 지금(흰 면 + 주황 테두리)보다 더 중요해 보이게 하는 여섯 가지 안입니다. 세이지 등급 색 테마 기준이며, 다른 테마(신호등 · A 강조)는 지금 모습 그대로 둡니다.</p>
+  <p class="note">분류 이름 · 딜 수 · 상위 딜 이름은 12-07 전략관점 화면 기준이고, 오른쪽 아래 등급 구성 막대는 보기용 예시입니다. 타일을 눌러도 이동하지 않는 그림입니다.</p>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+const MIX = ["var(--mA)", "var(--mBp)", "var(--mB)", "var(--mC)", "var(--mN)"];
+// [이름, 딜 수, 등급 구성(A, B+, B, C, 미평가), 중요도 상위 딜, 자리(left, top, width, height %)]
+const CATS = [
+  ["꾸준한 현금흐름", 13, [3, 4, 3, 3, 0], ["ABF 에버그린 펀드"], [0, 0, 26, 100]],
+  ["안정 · 방어", 12, [2, 4, 2, 4, 0], [], [26.6, 0, 24, 100]],
+  ["라이프스타일 · Passion", 9, [4, 1, 3, 1, 0], ["PLUS 오너스 클럽 1호", "PLUS 두바이 트로피 1호", "PLUS 컬처카드 1호"], [51.2, 0, 36.4, 49.2]],
+  ["새로운 기회", 9, [3, 2, 2, 2, 0], ["Yellow Cake 우라늄"], [51.2, 50.8, 36.4, 49.2]],
+  ["패밀리 · 승계", 6, [0, 2, 1, 1, 2], [], [88.2, 0, 11.8, 100]],
+];
+const OPTS = [
+  ["v0", "현재", "흰 면 + 주황 테두리", "", ["강조가 <b>선 하나</b>뿐이고 면이 가장 밝아, 회색 타일보다 오히려 비어 보입니다."]],
+  ["v1", "안 1 · 주황 반전", "면을 주황으로 채움", "가장 강함", ["테두리와 면을 뒤집었습니다. 멀리서도 <b>어디가 중요한지 바로</b> 보입니다.", "주황 면적이 넓어 화면에서 가장 큰 색이 됩니다. 등급 막대는 흰 테를 둘러 구분합니다."]],
+  ["v2", "안 2 · 블랙", "먹색 면 + 흰 글자, 칩만 주황", "", ["무게는 검정으로 주고 <b>주황은 딜 이름 칩에만</b> 남깁니다. 칩과 등급 막대가 가장 또렷합니다.", "세이지의 차분한 톤과 잘 맞고, 옆의 주황 단추(전략관점)와 다투지 않습니다."]],
+  ["v3", "안 3 · 딥 세이지", "짙은 초록 면 + 주황 칩", "", ["블랙과 같은 방식인데 <b>세이지 테마의 초록 계열</b>로 맞췄습니다. 덜 딱딱합니다.", "초록이 'A 등급' 색과 같은 계열이라, 등급이 좋다는 뜻으로 읽힐 수 있습니다."]],
+  ["v4", "안 4 · 블랙 테두리", "흰 면 + 굵은 먹색 테두리", "가장 순함", ["지금 구조에서 테두리만 주황 → 먹색으로. 선이 또렷해지고 <b>주황 칩이 혼자 눈에 띕니다</b>.", "면이 여전히 흰색이라 강조는 안 2 보다 약합니다."]],
+  ["v5", "안 5 · 블랙 이름 띠", "이름 줄만 먹색 띠", "", ["분류 이름에 무게를 싣고 아래는 밝게 둬 <b>칩 여러 개가 읽기 쉽습니다</b>.", "타일이 작은 분류(상품관점의 좁은 칸)에서는 띠가 면 대부분을 차지합니다."]],
+  ["v6", "안 6 · 연한 주황 면", "연한 주황 면 + 주황 테두리 · 이름", "", ["반전(안 1)의 순한 판입니다. 면에 색이 들어가 <b>회색 타일과 확실히 갈립니다</b>.", "무게감은 블랙 계열보다 약하고 따뜻한 느낌이 강합니다."]],
+];
+const tile = ([name, n, mix, tops, [l, t, w, h]]) => {
+  const sum = mix.reduce((a, b) => a + b, 0);
+  return `<div class="tile ${tops.length ? "hot" : ""} ${w < 15 ? "narrow" : ""}" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">
+    <div class="nm">${name}<small>${n}</small></div>
+    ${tops.length ? `<div class="chips">${tops.map((x) => `<span class="chip">${x}</span>`).join("")}</div>` : ""}
+    <div class="bar">${mix.map((v, i) => v ? `<i style="width:${(v / sum) * 100}%;background:${MIX[i]}"></i>` : "").join("")}</div>
+  </div>`;
+};
+document.getElementById("grid").innerHTML = OPTS.map(([cls, title, sub, tag, why]) => `
+  <section class="opt ${cls}">
+    <div class="opt-head"><b>${title}</b><span>${sub}</span>${tag ? `<em>${tag}</em>` : ""}</div>
+    <div class="card">
+      <div class="card-head"><h3>상품 분류</h3><div class="seg"><span class="on">전략관점</span><span>상품관점</span><span>가치관점</span></div></div>
+      <div class="legend"><span class="hotkey"><i></i>중요도 5위 이내 딜</span><span class="dim">막대 = 등급 구성</span>
+        <span><i style="background:var(--mA)"></i>A</span><span><i style="background:var(--mBp)"></i>B+</span><span><i style="background:var(--mB)"></i>B</span><span><i style="background:var(--mC)"></i>C</span><span><i style="background:var(--mN)"></i>미평가</span></div>
+      <div class="map">${CATS.map(tile).join("")}</div>
+    </div>
+    <ul class="why">${why.map((x) => `<li>${x}</li>`).join("")}</ul>
+  </section>`).join("");
+</script>
+</body>
+</html>

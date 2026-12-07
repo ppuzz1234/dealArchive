@@ -74,7 +74,7 @@ export default function DealForm() {
 function DealFormBody() {
   const { id } = useParams();
   const isEdit = !!id;
-  const { meta, userId, run, reloadDeals, toast } = useApp();
+  const { meta, reloadMeta, userId, run, reloadDeals, toast } = useApp();
   const nav = useNavigate();
   const [f, setF] = useState(() => { if (isEdit) return null; adoptLegacy(userId); return { ...EMPTY, ...(readDraft(userId) || {}) }; });
   const [files, setFiles] = useState([]);
@@ -117,6 +117,15 @@ function DealFormBody() {
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const cat = meta?.categories.find((c) => c.id === f?.category);
+  /* 분류 추가(234번) — 대분류 · 소분류 목록 맨 아래의 "+ 새 … 추가"를 고르면 그 자리가 이름 입력 칸으로 바뀐다. 추가하면 목록을 다시 받아 그 항목을 고른 상태로 둔다 */
+  const [adding, setAdding] = useState(null); // null | "cat" | "sub"
+  const addCat = async (name) => {
+    const made = await run(() => api.addCategory(name, adding === "sub" ? f.category : null), adding === "sub" ? "소분류를 추가했습니다" : "대분류를 추가했습니다");
+    if (!made) return;
+    await reloadMeta();
+    setF((x) => (made.parent ? { ...x, subcategory: made.id } : { ...x, category: made.id, subcategory: "" }));
+    setAdding(null);
+  };
   const need = meta?.needs?.find((n) => n.id === f?.need);
 
   const done = useMemo(() => {
@@ -316,16 +325,22 @@ function DealFormBody() {
             <div className="fields">
               <Field label="상품명" req full><input value={f.name} onChange={set("name")} placeholder="예) ABF 에버그린 펀드" required /></Field>
               <Field label="대분류" req>
-                <Select value={f.category} onChange={(e) => setF((x) => ({ ...x, category: e.target.value, subcategory: "" }))} required>
-                  <option value="">선택</option>
-                  {meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </Select>
+                {adding === "cat" ? <AddOption placeholder="새 대분류 이름" onAdd={addCat} onCancel={() => setAdding(null)} /> : (
+                  <Select value={f.category} onChange={(e) => (e.target.value === ADD_NEW ? setAdding("cat") : setF((x) => ({ ...x, category: e.target.value, subcategory: "" })))} required>
+                    <option value="">선택</option>
+                    {meta.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    <option value={ADD_NEW}>+ 새 대분류 추가</option>
+                  </Select>
+                )}
               </Field>
               <Field label="소분류" req help={cat?.desc}>
-                <Select value={f.subcategory} onChange={set("subcategory")} required disabled={!cat}>
-                  <option value="">{cat ? "선택" : "대분류를 먼저 선택"}</option>
-                  {cat?.subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </Select>
+                {adding === "sub" && cat ? <AddOption placeholder={`${cat.name}의 새 소분류 이름`} onAdd={addCat} onCancel={() => setAdding(null)} /> : (
+                  <Select value={f.subcategory} onChange={(e) => (e.target.value === ADD_NEW ? setAdding("sub") : set("subcategory")(e))} required disabled={!cat || adding === "cat"}>
+                    <option value="">{cat ? "선택" : "대분류를 먼저 선택"}</option>
+                    {cat?.subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {cat && <option value={ADD_NEW}>+ 새 소분류 추가</option>}
+                  </Select>
+                )}
               </Field>
               {meta.needs && (
                 <>
@@ -490,6 +505,22 @@ function Field({ label, req, full, help, children }) {
       <label htmlFor={isControl ? id : undefined}>{label}{req && <span className="req">*</span>}</label>
       {isControl ? cloneElement(children, { id }) : children}
       {help && <span className="help">{help}</span>}
+    </div>
+  );
+}
+
+/* 분류 목록의 "+ 새 … 추가"를 고르면 선택 칸 자리에 나오는 이름 입력 — Enter 로 추가, Esc 로 취소. 바깥 양식이 제출되지 않게 Enter 를 여기서 받는다 */
+const ADD_NEW = "__new__";
+function AddOption({ placeholder, onAdd, onCancel }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = async () => { if (!name.trim() || busy) return; setBusy(true); await onAdd(name.trim()); setBusy(false); };
+  return (
+    <div className="add-opt">
+      <input autoFocus value={name} maxLength={30} placeholder={placeholder} aria-label={placeholder} onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } else if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }} />
+      <button type="button" className="btn dark" disabled={!name.trim() || busy} onClick={go}>추가</button>
+      <button type="button" className="btn ghost" onClick={onCancel}>취소</button>
     </div>
   );
 }

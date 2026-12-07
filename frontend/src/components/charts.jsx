@@ -342,6 +342,8 @@ function PlainTile({ t, gw, gh, onSelect, tt, dim = false, sel = false }) {
       })}
       {showBar && (
         <g className="mixbar">
+          {/* 짙은 면 위에서 막대가 묻히지 않게 두르는 테 — 색은 styles.css 가 테마에 따라 준다(기본은 안 보임) */}
+          <rect className="ring" x={barX - 1.5} y={barY - 1.5} width={barW + 3} height={barH + 3} rx={(barH + 3) / 2} />
           <clipPath id={`tm-mix-${t.key}`}><rect x={barX} y={barY} width={barW} height={barH} rx={barH / 2} /></clipPath>
           <g clipPath={`url(#tm-mix-${t.key})`}>
             {MIX_KEYS.map((k) => {

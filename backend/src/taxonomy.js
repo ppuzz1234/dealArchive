@@ -1,5 +1,6 @@
 /* 분류 체계 · 6대 지표 · 등급 — 프론트는 GET /api/meta 로 받아 사용한다(단일 기준).
-   대분류/소분류를 추가·변경할 때는 이 파일만 고치면 된다. id는 DB에 저장되므로 기존 id는 바꾸지 말 것. */
+   대분류/소분류를 추가·변경할 때는 이 파일만 고치면 된다. id는 DB에 저장되므로 기존 id는 바꾸지 말 것.
+   CATEGORIES 는 기본 목록이다 — 화면에서 사람이 추가한 분류(custom_categories 표)를 합친 목록과 분류 검사는 lib/categories.js 를 쓴다(234번). */
 
 /* 2026-12-07 재정리(214 · 215번) — AI · 딥테크 신설, 사모시장 · GP → GP Stake(하위에 EFM), 실물자산 · 원자재를 리퀴드 얼터너티브에 합침,
    브랜드 지분은 Passion · 라이프스타일로. 없어진 id(real_asset · metals · energy_commodity · secondaries · growth_equity)를 가진 예전 데이터는
@@ -193,7 +194,3 @@ export const scoreToGrade = (s) => {
   return "C";
 };
 
-export const isValidCategory = (cat, sub) => {
-  const c = CATEGORIES.find((x) => x.id === cat);
-  return !!c && (!sub || c.subs.some((s) => s.id === sub));
-};

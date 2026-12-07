@@ -5,12 +5,14 @@
 import { Router } from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import { wrap, HttpError, requireUser, clean } from "../lib/http.js";
-import { CATEGORIES, REGIONS, isValidCategory } from "../taxonomy.js";
+import { REGIONS } from "../taxonomy.js";
+import { allCategories, isValidIn } from "../lib/categories.js";
 
 const r = Router();
 const MODEL = process.env.SLIDE_AI_MODEL || "claude-opus-5-5";
 const str = { type: "string" };
-const SCHEMA = {
+/* 분류 목록은 사람이 추가할 수 있어(lib/categories.js) 요청마다 그때의 목록으로 만든다 */
+const schemaOf = (CATEGORIES) => ({
   type: "object",
   properties: {
     category: { type: "string", enum: CATEGORIES.map((c) => c.id) },
@@ -21,11 +23,11 @@ const SCHEMA = {
   },
   required: ["category", "subcategory", "region", "tags", "vehicle", "target_return", "horizon", "liquidity_terms", "min_ticket"],
   additionalProperties: false,
-};
-const SYSTEM = `사내 딜 아카이브에 등록할 딜 심사 노트(슬라이드 2장의 글)를 읽고 분류와 핵심 조건을 채운다.
+});
+const systemOf = (CATEGORIES) => `사내 딜 아카이브에 등록할 딜 심사 노트(슬라이드 2장의 글)를 읽고 분류와 핵심 조건을 채운다.
 
 분류 체계 (대분류 id: 이름 — 설명 / 소분류 id: 이름):
-${CATEGORIES.map((c) => `- ${c.id}: ${c.name} — ${c.desc}\n${c.subs.map((s) => `    · ${s.id}: ${s.name}`).join("\n")}`).join("\n")}
+${CATEGORIES.map((c) => `- ${c.id}: ${c.name}${c.desc ? ` — ${c.desc}` : ""}\n${c.subs.map((s) => `    · ${s.id}: ${s.name}`).join("\n")}`).join("\n")}
 
 규칙:
 - category 와 subcategory 는 위 목록의 id 로, subcategory 는 고른 category 에 속한 것으로 고른다.
@@ -41,13 +43,14 @@ r.post("/suggest", wrap(async (req, res) => {
   if (!text) throw new HttpError(400, "슬라이드 내용이 없습니다");
   if (text.length > 20_000) throw new HttpError(413, "슬라이드 내용이 너무 깁니다");
 
+  const cats = await allCategories();
   let msg;
   try {
     msg = await new Anthropic().messages.create({
       model: MODEL,
       max_tokens: 2000,
-      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-      system: SYSTEM,
+      output_config: { effort: "low", format: { type: "json_schema", schema: schemaOf(cats) } },
+      system: systemOf(cats),
       messages: [{ role: "user", content: text }],
     });
   } catch (e) {
@@ -61,7 +64,7 @@ r.post("/suggest", wrap(async (req, res) => {
   let out;
   try { out = JSON.parse(raw); } catch { throw new HttpError(502, "AI 추천 결과를 읽지 못했습니다"); }
 
-  const valid = isValidCategory(out.category, out.subcategory);
+  const valid = isValidIn(cats, out.category, out.subcategory);
   res.json({
     category: valid ? out.category : "",
     subcategory: valid ? out.subcategory : "",

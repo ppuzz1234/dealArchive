@@ -52,6 +52,7 @@ export function AppProvider({ children }) {
   const reloadSchedule = useCallback(async () => setSchedule(await api.schedule()), []);
   useEffect(() => { reloadSchedule().catch(() => {}); }, [deals, reloadSchedule]);
 
+  const reloadMeta = useCallback(async () => setMeta(await api.meta()), []); // 분류를 추가한 뒤(딜 등록 화면) 목록을 다시 받는다
   useEffect(() => {
     Promise.all([api.meta(), api.users()])
       .then(([m, u]) => { setMeta(m); setUsers(u); })
@@ -85,8 +86,8 @@ export function AppProvider({ children }) {
   }, [userId, toast]);
 
   const value = useMemo(() => ({
-    meta, users, deals, schedule, me, userId, setUserId, reloadDeals, reloadUsers, reloadSchedule, toast, run, theme, setTheme, gradeTheme, setGradeTheme, error,
-  }), [meta, users, deals, schedule, me, userId, reloadDeals, reloadUsers, reloadSchedule, toast, run, theme, gradeTheme, error]);
+    meta, reloadMeta, users, deals, schedule, me, userId, setUserId, reloadDeals, reloadUsers, reloadSchedule, toast, run, theme, setTheme, gradeTheme, setGradeTheme, error,
+  }), [meta, reloadMeta, users, deals, schedule, me, userId, reloadDeals, reloadUsers, reloadSchedule, toast, run, theme, gradeTheme, error]);
 
   return (
     <Ctx.Provider value={value}>

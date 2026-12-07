@@ -65,11 +65,7 @@ export default function AvatarEditor({ user, onClose }) {
 
   return (
     <Modal title={`${user.name}님의 썸네일 · 등급 색`} onClose={onClose}
-      footer={<>
-        {img && <button type="button" className="btn ghost" style={{ marginRight: "auto" }} onClick={() => { setImg(null); setDirty(true); setErr(null); }}>기본으로 되돌리기</button>}
-        <button type="button" className="btn" onClick={onClose}>취소</button>
-        <button type="button" className="btn dark" disabled={!dirty || busy} onClick={save}>저장</button>
-      </>}>
+      footer={img && <button type="button" className="btn ghost" style={{ marginRight: "auto" }} onClick={() => { setImg(null); setDirty(true); setErr(null); }}>기본으로 되돌리기</button>}>
       <div className={`av-drop ${over ? "over" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}>
@@ -80,6 +76,8 @@ export default function AvatarEditor({ user, onClose }) {
           <button type="button" className="btn sm" onClick={() => fileRef.current?.click()}>파일에서 고르기</button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
+        {/* 저장은 사진 칸 안 오른쪽 아래에("파일에서 고르기"와 같은 높이 · 크기) — 취소 단추는 두지 않는다(닫기는 위의 X · 바깥 누르기, 228번) */}
+        <button type="button" className="btn dark sm av-save" disabled={!dirty || busy} onClick={save}>저장</button>
       </div>
       {err && <p className="av-err" role="alert">{err}</p>}
       <div className="av-theme">

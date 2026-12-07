@@ -112,7 +112,7 @@ body {
   background: var(--bg);
   color: var(--txt);
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 14.7px; /* 기준 글자 크기(235번) — 화면은 FHD(1920×1080) 기준 */
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -129,6 +129,12 @@ p { margin: 0; }
   position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-x: hidden;
   background: var(--bg); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; padding: 22px 14px 16px;
+  /* 메뉴 면은 본문 바탕보다 한 단계 짙게, 등급 색 테마에 맞춘 색조로(233번 — --side-bg 는 아래 [data-grade]).
+     이 안에서는 바탕 · 선 · 옅은 면 · 흐린 글자 토큰을 그 면에 맞춰 다시 정해, 안쪽 규칙을 따로 고치지 않는다 */
+  --bg: var(--side-bg);
+  --line: color-mix(in srgb, var(--txt) 13%, var(--side-bg));
+  --panel-2: color-mix(in srgb, var(--txt) 7%, var(--side-bg));
+  --txt-3: color-mix(in srgb, var(--txt) 60%, var(--side-bg));
 }
 .side-head { display: flex; align-items: center; gap: 6px; padding: 0 0 26px; }
 .sidebar .btn.side-toggle { width: 36px; height: 36px; padding: 0; flex: none; justify-content: center; }
@@ -181,23 +187,25 @@ a.brand:hover .brand-name { color: var(--accent-ink); }
 .dday.urgent { background: var(--accent); color: var(--on-accent); }
 .sidebar-foot { display: flex; align-items: center; gap: 10px; padding: 14px 8px 0; font-size: 13px; color: var(--txt-2); white-space: nowrap; }
 
-/* 사이드바 접힘(데스크톱) — 아이콘만 남긴다. 좁은 화면에서는 기존 서랍(drawer) 방식 그대로 */
+/* 사이드바 접힘(데스크톱) — 아이콘만 남긴다. 좁은 화면에서는 기존 서랍(drawer) 방식 그대로.
+   햄버거 · 메뉴 아이콘 · 아래 아바타는 펼친 때와 같은 자리에 둔다(232번) — 안쪽 여백 · 줄 높이를 바꾸지 않고 글자만 숨겨,
+   접히고 펼쳐지는 동안 아이콘이 움직이지 않는다(68px = 여백 14 + 아이콘 줄 39 + 여백 14 + 선 1) */
 @media (min-width: 921px) {
   .shell.collapsed { --side-w: 68px; }
-  .shell.collapsed .sidebar { padding-left: 10px; padding-right: 10px; }
-  .shell.collapsed .side-head { flex-direction: column; gap: 14px; padding-bottom: 20px; }
-  .shell.collapsed .brand-text,
-  .shell.collapsed .nav .lbl, .shell.collapsed .nav .count, .shell.collapsed .nav .dday,
-  .shell.collapsed .side-sched h6, .shell.collapsed .sched-row .txt, .shell.collapsed .sched-row .dday,
+  .shell.collapsed .nav .count, .shell.collapsed .nav .dday,
+  .shell.collapsed .sched-row .txt, .shell.collapsed .sched-row .dday,
   .shell.collapsed .sidebar-foot span:not(.avatar) { display: none; }
-  .shell.collapsed .nav a { justify-content: center; padding: 10px 0; }
-  .shell.collapsed .nav-label { padding: 0; margin: 10px 12px; height: 1px; background: var(--line); }
-  .shell.collapsed .nav-label span { display: none; }
+  /* 접으면 로고('딜')도 숨긴다 — 펼치면 다시 나온다(225번). 메뉴 글자와 함께, 줄 높이는 남기고 폭만 없앤다 */
+  .shell.collapsed .brand, .shell.collapsed .nav .lbl { visibility: hidden; width: 0; overflow: hidden; }
+  /* 묶음 이름 — 자리(높이)는 그대로 두고 글자 대신 가는 선 */
+  .shell.collapsed .nav-label { background: linear-gradient(var(--line), var(--line)) 50% calc(50% + 5px) / calc(100% - 12px) 1px no-repeat; overflow: hidden; white-space: nowrap; }
+  .shell.collapsed .nav-label span { visibility: hidden; }
   /* 숨겨진 배지(투표 대기 · 등록 독려)는 아이콘 옆 점으로 대신 알린다 */
-  .shell.collapsed .nav a.alert::after { content: ""; position: absolute; top: 7px; right: 10px; width: 8px; height: 8px; border-radius: 99px; background: var(--accent); border: 2px solid var(--bg); }
-  .shell.collapsed .side-sched { background: none; border: 0; box-shadow: none; padding: 0; display: grid; gap: 6px; justify-items: center; }
-  .shell.collapsed .sched-row { display: block; padding: 0; border: 0; }
-  .shell.collapsed .sidebar-foot { justify-content: center; padding: 14px 0 0; }
+  .shell.collapsed .nav a.alert::after { content: ""; position: absolute; top: 6px; right: 5px; width: 8px; height: 8px; border-radius: 99px; background: var(--accent); border: 2px solid var(--bg); }
+  /* 일정 카드 — 카드 면만 지우고 날짜 칩은 제자리에(안쪽 여백 · 제목 높이 · 줄 사이 선의 자리를 그대로 둔다) */
+  .shell.collapsed .side-sched { background: none; border-color: transparent; box-shadow: none; }
+  .shell.collapsed .side-sched h6 { visibility: hidden; white-space: nowrap; overflow: hidden; }
+  .shell.collapsed .sched-row + .sched-row { border-top-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .shell { transition: none; } }
 .cal-legend { display: inline-flex; gap: 12px; }
@@ -527,6 +535,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 @media (prefers-reduced-motion: reduce) { .deal-row.top { animation: none; } }
 /* 등급 색 테마 — html[data-grade] (context.jsx gradeTheme). 속성이 붙기 전의 :root 기본값은 세이지.
    .sw[data-grade] 는 테마 고르기 단추 안의 견본이라, 고르지 않은 테마의 색도 보여야 해서 같은 값을 한 번 더 건다 */
+/* 왼쪽 메뉴 면(233번) — 세이지 = 초록 기운의 회색, 신호등 = 따뜻한 모래색, A 강조 = 무채색 회색. 어두운 화면에서는 본문보다 더 어두운 면 */
+:root, :root[data-grade="sage"] { --side-bg: light-dark(#dde4da, #0a110e); }
+:root[data-grade="signal"] { --side-bg: light-dark(#e4ded2, #0b0b0a); }
+:root[data-grade="focus"] { --side-bg: light-dark(#e1e0dd, #090b0f); }
 [data-grade="signal"] { --m-A: #1f9d57; --m-Bp: #93cf5c; --m-B: #f2c230; --m-C: #ec9c8c; --m-none: #cfc9bf; --m-none-line: transparent; }
 [data-grade="sage"] { --m-A: #2f7d5b; --m-Bp: #8dba95; --m-B: #e2c36f; --m-C: #d7a592; --m-none: #d9d4ca; --m-none-line: transparent; }
 [data-grade="focus"] { --m-A: #1f9d57; --m-Bp: #6f716f; --m-B: #a9a7a1; --m-C: #d6d2ca; --m-none: var(--panel); --m-none-line: var(--line-strong); }
@@ -557,6 +569,20 @@ path.mix-none, rect.mix-none { stroke: var(--m-none-line); stroke-width: 1; }
 .treemap-tile.plain .chipg rect { fill: var(--accent); }
 .treemap-tile.plain .chipg text { fill: #fff; }
 .legend .tm-hot-key i { background: var(--accent); }
+/* 분류 맵(대시보드 상품 분류 · 아카이브 분류 맵)의 중요 타일 — 등급 색 테마에 따라 면을 채운다(227 · 230번). 세이지 = 짙은 초록 면,
+   신호등 = 먹색 면(어두운 화면에서는 밝은 면), A 강조 = 위의 기본(흰 면 + 주황 테두리). 칩은 어느 테마나 주황.
+   채운 타일을 아카이브에서 골랐을 때의 테두리는 면과 구분되게 주황(--tm-sel) */
+:root[data-grade="sage"] { --tm-hot: light-dark(#1f3b2e, #2c6a4f); --tm-hot-ink: #ffffff; --tm-hot-n: rgba(255, 255, 255, 0.55); --tm-hot-ring: rgba(255, 255, 255, 0.85); --tm-sel: var(--accent); }
+:root[data-grade="signal"] { --tm-hot: var(--txt); --tm-hot-ink: var(--bg); --tm-hot-n: color-mix(in srgb, var(--bg) 55%, transparent); --tm-hot-ring: none; --tm-sel: var(--accent); }
+.treemap-tile.plain .mixbar .ring { fill: none; }
+.treemap-tile.plain.hot .bg { fill: var(--tm-hot, var(--panel)); stroke: var(--tm-hot, var(--accent)); }
+.treemap-tile.plain.hot.sel .bg { stroke: var(--tm-sel, var(--txt)); stroke-width: 3; }
+.treemap-tile.plain.hot .nm { fill: var(--tm-hot-ink, var(--txt)); }
+.treemap-tile.plain.hot .nm .n { fill: var(--tm-hot-n, var(--txt-3)); }
+.treemap-tile.plain.hot .mixbar .ring { fill: var(--tm-hot-ring, none); }
+:root:is([data-grade="sage"], [data-grade="signal"]) .treemap-tile.plain.hot:hover rect.bg,
+:root:is([data-grade="sage"], [data-grade="signal"]) .treemap-tile.plain.hot:focus-visible rect.bg { filter: brightness(1.25); }
+.legend .tm-hot-key i { background: var(--tm-hot, var(--accent)); }
 .legend .tm-mix-key { color: var(--txt-3); }
 .legend .mx-top-key i { width: 11px; height: 11px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 3px var(--accent); }
 /* 아카이브 '중요도' 보기 — 줄 맨 왼쪽의 끌기 손잡이. 끄는 동안 잡은 줄은 떠 보이고 나머지 줄은 비켜 준다 */
@@ -734,6 +760,9 @@ path.mix-none, rect.mix-none { stroke: var(--m-none-line); stroke-width: 1; }
 .form-sec .desc { color: var(--txt-2); font-size: 13px; margin: 4px 0 16px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
+.add-opt { display: flex; gap: 6px; align-items: center; } /* 분류 추가 — 선택 칸 자리의 이름 입력(234번) */
+.add-opt input { flex: 1; min-width: 0; }
+.add-opt .btn { flex: none; }
 .field.full { grid-column: 1 / -1; }
 .field label { font-size: 13px; font-weight: 600; }
 .field label .req { color: var(--accent-ink); margin-left: 2px; }
@@ -1201,6 +1230,7 @@ path.mix-none, rect.mix-none { stroke: var(--m-none-line); stroke-width: 1; }
 .av-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av-how { display: grid; gap: 6px; justify-items: start; min-width: 0; }
 .av-how span { color: var(--txt-3); font-size: 13px; }
+.av-save { margin-left: auto; flex: none; align-self: flex-end; }
 .av-err { margin: 0; color: var(--danger); font-size: 13px; }
 
 /* ============================================================
@@ -1214,13 +1244,15 @@ html.xbi-on, html.xbi-on body { overflow: hidden; overscroll-behavior: none; }
   background: var(--bg); touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-/* 넓은 화면: 접힌 메뉴(68px) 오른쪽만 덮는다. 펼쳐진 메뉴에서 들어올 때는 메뉴가 접히는 시간(0.22s)에 맞춰 왼쪽 끝이 따라온다 — Shell.jsx --xbi-from */
+/* 넓은 화면: 메뉴 오른쪽만 덮는다(들어올 때는 접힌 68px, BI 안에서 메뉴를 펼치면 248px, 231번).
+   펼쳐진 메뉴에서 들어올 때는 메뉴가 접히는 시간(0.22s)에 맞춰 왼쪽 끝이 따라온다 — Shell.jsx --xbi-from */
 @media (min-width: 921px) {
-  .xbi { left: 68px; animation: xbi-in 0.22s ease; }
+  .xbi { left: 68px; animation: xbi-in 0.22s ease; transition: left 0.22s ease; }
+  body:has(.shell:not(.collapsed)) > .xbi { left: 248px; } /* .xbi 는 body 에 붙어 있어(portal) 메뉴 상태를 :has 로 읽는다 */
   .xbi-exit { display: none; }
   @keyframes xbi-in { from { left: var(--xbi-from, 68px); } }
 }
-@media (min-width: 921px) and (prefers-reduced-motion: reduce) { .xbi { animation: none; } }
+@media (min-width: 921px) and (prefers-reduced-motion: reduce) { .xbi { animation: none; transition: none; } }
 .xbi input { user-select: text; -webkit-user-select: text; }
 .xbi-scroll, .xbi .nf-scroll, .xbi .chart-table, .xbi .popover { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .xbi-head { display: flex; align-items: center; gap: 16px; height: 68px; padding: 0 28px; }

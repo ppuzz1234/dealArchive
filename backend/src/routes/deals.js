@@ -5,7 +5,8 @@ import { wrap, HttpError, currentUserId, requireUser, clean } from "../lib/http.
 import { similarDeals } from "../lib/similarity.js";
 import { maskDeal } from "../lib/visibility.js";
 import { canManage } from "../lib/auth.js";
-import { METRICS, GRADES, STATUSES, STAGES, NEEDS, isValidCategory, isValidNeedSub, REGIONS, scoreToGrade } from "../taxonomy.js";
+import { METRICS, GRADES, STATUSES, STAGES, NEEDS, isValidNeedSub, REGIONS, scoreToGrade } from "../taxonomy.js";
+import { allCategories, isValidIn } from "../lib/categories.js";
 
 const r = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 10 } });
@@ -58,12 +59,13 @@ function jsonField(name, v) {
   return text;
 }
 
-function normalize(body, { partial }) {
+/* cats: 기본 + 추가 분류(lib/categories.js allCategories) — 분류 값을 볼 때만 쓴다 */
+function normalize(body, { partial, cats }) {
   const out = {};
   for (const f of Object.keys(JSON_FIELDS)) if (f in body) out[f] = jsonField(f, body[f]);
   for (const f of TEXT_FIELDS) if (!partial || f in body) out[f] = clean(body[f]);
   if (!partial || "category" in body || "subcategory" in body) {
-    if (!isValidCategory(body.category, body.subcategory)) throw new HttpError(400, "분류(대분류/소분류)가 올바르지 않습니다");
+    if (!isValidIn(cats, body.category, body.subcategory)) throw new HttpError(400, "분류(대분류/소분류)가 올바르지 않습니다");
     out.category = body.category;
     out.subcategory = clean(body.subcategory);
   }
@@ -215,7 +217,7 @@ r.get("/:id", wrap(async (req, res) => {
 // ---------- 등록 (신규 온보딩 → 심사중) ----------
 r.post("/", wrap(async (req, res) => {
   const userId = requireUser(req);
-  const d = normalize(req.body || {}, { partial: false });
+  const d = normalize(req.body || {}, { partial: false, cats: await allCategories() });
   needSubFor(d, null);
   const grade = req.body?.grade;
   if (grade && !validGrade(grade)) throw new HttpError(400, "등급은 A, B+, B, C 중 하나입니다");
@@ -243,7 +245,7 @@ r.put("/:id", wrap(async (req, res) => {
   const userId = requireUser(req);
   const id = Number(req.params.id);
   const before = await loadDeal(id, userId);
-  const d = normalize(req.body || {}, { partial: true });
+  const d = normalize(req.body || {}, { partial: true, cats: await allCategories() });
   needSubFor(d, before);
   // 아카이브로 옮기면 담당자 등급이 모두에게 공개되므로(lib/visibility.js) 상태는 담당자만 바꾼다
   if ("status" in d && d.status !== before.status && before.owner_id != null && !(await canManage(before.owner_id, userId))) {

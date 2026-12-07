@@ -4,12 +4,20 @@ import { query } from "../db.js";
 import { wrap, HttpError, requireUser, currentUserId, clean } from "../lib/http.js";
 import { REVEAL_MIN_PEER_VOTES } from "../lib/visibility.js";
 import { canManage, isAdmin } from "../lib/auth.js";
-import { CATEGORIES, METRICS, GRADES, REGIONS, STATUSES, STAGES, NEEDS, ISSUE_CATEGORIES, ROUTES, ROUTE_STATUSES } from "../taxonomy.js";
+import { allCategories, addCategory } from "../lib/categories.js";
+import { METRICS, GRADES, REGIONS, STATUSES, STAGES, NEEDS, ISSUE_CATEGORIES, ROUTES, ROUTE_STATUSES } from "../taxonomy.js";
 
 const r = Router();
 
 // ai_fill: 슬라이드 업로드 때 AI로 분류·조건을 추천받을 수 있는지(ANTHROPIC_API_KEY 설정 여부, routes/slides.js)
-r.get("/meta", (_req, res) => res.json({ categories: CATEGORIES, metrics: METRICS, grades: GRADES, regions: REGIONS, statuses: STATUSES, stages: STAGES, needs: NEEDS, issue_categories: ISSUE_CATEGORIES, routes: ROUTES, route_statuses: ROUTE_STATUSES, ai_fill: !!process.env.ANTHROPIC_API_KEY }));
+r.get("/meta", wrap(async (_req, res) => res.json({ categories: await allCategories(), metrics: METRICS, grades: GRADES, regions: REGIONS, statuses: STATUSES, stages: STAGES, needs: NEEDS, issue_categories: ISSUE_CATEGORIES, routes: ROUTES, route_statuses: ROUTE_STATUSES, ai_fill: !!process.env.ANTHROPIC_API_KEY })));
+
+/* 분류 추가(234번) — 딜 등록 · 편집 화면에서 대분류 / 소분류에 새 항목을 더한다. body: { name, parent? }(parent = 대분류 id 면 소분류).
+   담당자를 고른 사람이면 누구나. 입력 일시와 작업자는 DB 에만 남기고 응답에는 id · name · parent 만 — lib/categories.js */
+r.post("/categories", wrap(async (req, res) => {
+  const userId = requireUser(req);
+  res.status(201).json(await addCategory({ name: req.body?.name, parent: req.body?.parent }, userId));
+}));
 
 // ---------- 담당자 ----------
 r.get("/users", wrap(async (_req, res) => {

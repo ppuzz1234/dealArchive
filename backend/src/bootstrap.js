@@ -24,7 +24,7 @@ export async function applySchema() {
 }
 
 export async function resetDb() {
-  await db.exec(`drop table if exists app_migrations, deal_route_log, deal_routes, deal_diffs, partner_opinions, exec_issue_files, exec_issue_feedback, exec_issues, exec_feedback, drafts, stage_notes, schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
+  await db.exec(`drop table if exists custom_categories, app_migrations, deal_route_log, deal_routes, deal_diffs, partner_opinions, exec_issue_files, exec_issue_feedback, exec_issues, exec_feedback, drafts, stage_notes, schedule_events, market_items, attachments, answers, questions, votes, deals, users cascade;`);
 }
 
 export async function seedIfEmpty({ force = false } = {}) {
