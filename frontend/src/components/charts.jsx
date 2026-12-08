@@ -199,7 +199,7 @@ export function squarify(items, x, y, w, h) {
    wrap: 이름을 자르지 않고 여러 줄로 모두 적는다(보조 문구는 생략) */
 /* plain: 대시보드 딜 맵 · 아카이브 분류 맵의 모양(203 · 208번) — 타일은 무채색, 중요도 상위 딜이 든 타일만 흰 면 + 주황 테두리 + 그 딜 이름 칩,
    등급은 글자 없이 오른쪽 아래의 작은 구성 막대(초록 · 노랑 계열)로. 항목에 tops(딜 이름들) · mix({A, B+, B, C, none} 건수)를 넣는다 */
-export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 등급", dense = false, active = null, wrap = false, plain = false }) {
+export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 등급", dense = false, active = null, wrap = false, plain = false, bigName = false }) {
   const [ref, w] = useSize();
   const tt = useTooltip();
   const tiles = w ? squarify(items.filter((i) => i.value > 0), 0, 0, w, height) : [];
@@ -218,7 +218,7 @@ export function Treemap({ items, height = 300, onSelect, gradeLabel = "심사 �
             const gx = 2.5, gw = Math.max(0, t.w - 5), gh = Math.max(0, t.h - 5);
             const ink = `var(--g-ink-${gradeClass(t.grade).slice(2)})`;
             const dim = active != null && t.key !== active;
-            if (plain) return <PlainTile key={t.key} t={t} gw={gw} gh={gh} onSelect={onSelect} tt={tt} dim={dim} sel={active != null && !dim} />;
+            if (plain) return <PlainTile key={t.key} t={t} gw={gw} gh={gh} onSelect={onSelect} tt={tt} dim={dim} sel={active != null && !dim} big={bigName} />;
             // dense: 좁은 패널(아카이브 왼쪽) — 여백을 줄인다. wrap: 보조 문구(평균 등급 등) 없이 이름과 딜 수만
             return <FitTile key={t.key} t={t} gw={gw} gh={gh} ink={ink} dim={dim} active={active} gradeLabel={gradeLabel} onSelect={onSelect} tt={tt} dense={dense} noSub={wrap} />;
           })}
@@ -289,9 +289,9 @@ export const MIX_VAR = { A: "var(--m-A)", "B+": "var(--m-Bp)", B: "var(--m-B)", 
 export const MixLegend = () => MIX_KEYS.map((k) => <span key={k}><i className={k === "none" ? "mix-none" : undefined} style={{ background: MIX_VAR[k] }} />{k === "none" ? "미평가" : k}</span>);
 
 /* 무채색 타일(Treemap plain) — 이름 + 작은 딜 수 / 중요도 상위 딜 이름 칩 / 오른쪽 아래 등급 구성 막대 */
-const CHIP_H = 20, CHIP_GAP = 4, CHIP_FS = 12;
+const CHIP_H = 20, CHIP_GAP = 4, CHIP_FS = 12, PLAIN_NAME_MAX = 44;
 const cutTo = (str, maxW, fs) => { if (realW(str, fs) <= maxW) return str; let s = str; while (s.length > 1 && realW(`${s}…`, fs) > maxW) s = s.slice(0, -1); return `${s.trimEnd()}…`; };
-function PlainTile({ t, gw, gh, onSelect, tt, dim = false, sel = false }) {
+function PlainTile({ t, gw, gh, onSelect, tt, dim = false, sel = false, big = false }) {
   const x0 = t.x + 2.5, y0 = t.y + 2.5, px = gw < 110 ? 9 : 13, maxW = gw - 2 * px;
   const tops = t.tops || [], hot = tops.length > 0, edge = hot || sel; // 테두리가 있는 타일은 선 두께만큼 안으로
   const lhOf = (size) => Math.round(size * 1.2);
@@ -299,6 +299,24 @@ function PlainTile({ t, gw, gh, onSelect, tt, dim = false, sel = false }) {
   let fs = Math.round(clampN(Math.sqrt(gw * gh) / 7.6, 12, 24)), lines = [];
   for (; fs >= 12; fs--) { lines = wrapLabel(t.label, maxW, fs, 99, realW); if (lines.length <= 2 && !lines.hard) break; }
   if (fs < 12) { fs = 12; lines = wrapLabel(t.label, maxW, fs, 3, realW); }
+  /* big(대시보드 상품 분류, 238번): 이름을 타일이 허락하는 가장 큰 글자로 — 줄은 낱말(띄어쓰기 · 가운뎃점) 단위로만 바꾸고 줄 수는 제한하지 않는다.
+     아래에 칩과 등급 막대의 자리는 남긴다: 먼저 칩을 모두 둘 자리를 남기고 찾고, 그러면 글자가 너무 작아지는 타일은 칩 한 줄 자리만 남긴다.
+     어느 쪽도 안 되면(아주 작은 타일) 위에서 정한 기본 크기를 쓴다 */
+  if (big) {
+    const mixN = MIX_KEYS.reduce((s, k) => s + (t.mix?.[k] || 0), 0);
+    const tryFit = (chipRows, minFs) => {
+      const reserve = (chipRows ? 9 + chipRows * (CHIP_H + CHIP_GAP) : 0) + (mixN > 0 ? 24 : 7);
+      for (let size = PLAIN_NAME_MAX; size >= minFs; size--) {
+        const got = wrapLabel(t.label, maxW, size, 99, realW);
+        if (got.hard) continue;
+        const inline = realW(got[got.length - 1] || "", size) + realW(` ${t.value}`, size, 800) <= maxW; // 딜 수가 마지막 줄에 붙는가, 한 줄 더 쓰는가
+        if (8 + size + (got.length - (inline ? 1 : 0)) * lhOf(size) + reserve <= gh) return { size, got };
+      }
+      return null;
+    };
+    const hit = tryFit(tops.length, 18) || tryFit(Math.min(1, tops.length), 13);
+    if (hit) { fs = hit.size; lines = hit.got; }
+  }
   const lh = lhOf(fs), top = 8 + fs, nameLast = top + (lines.length - 1) * lh;
   const fits = gw > 36 && nameLast + 5 <= gh;
   const cntInline = fits && realW(lines[lines.length - 1] || "", fs) + realW(` ${t.value}`, fs, 800) <= maxW; // 딜 수: 이름 마지막 줄 뒤에 흐리게

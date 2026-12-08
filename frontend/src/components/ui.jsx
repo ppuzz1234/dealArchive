@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context.jsx";
-import { catName, consensus, gradeClass, fmtDate } from "../lib.js";
+import { catName, consensus, gradeClass, fmtDate, initials } from "../lib.js";
 import { Radar } from "./charts.jsx";
 import {
   CalendarCheck, CaretDown, ChartScatter, GearSix, X, CaretLeft, CaretRight, Check, ChartPieSlice, ChatCircleText, FileText, Gavel, Handshake, IdentificationBadge,
@@ -36,7 +36,7 @@ export const Grade = ({ g, lg, title, hidden }) => (
 /* 담당자 표식 — 썸네일을 올린 사람은 사진, 아니면 이름 끝 두 글자. 이름으로 담당자 목록에서 사진을 찾는다 */
 export function Avatar({ name }) {
   const src = useApp()?.users?.find((u) => u.name === name)?.avatar;
-  return <span className={`avatar ${src ? "has-img" : ""}`} aria-hidden="true">{src ? <img src={src} alt="" /> : (name || "?").slice(-2)}</span>;
+  return <span className={`avatar ${src ? "has-img" : ""}`} aria-hidden="true">{src ? <img src={src} alt="" /> : initials(name)}</span>;
 }
 
 export function DealCard({ deal }) {

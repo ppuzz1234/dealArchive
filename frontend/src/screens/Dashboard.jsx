@@ -164,7 +164,7 @@ export default function Dashboard() {
         >
           {mapMix ? (
             <Treemap
-              plain
+              plain bigName
               height={MAP_H}
               onSelect={(t) => mapGroups.find((g) => g.id === t.key)?.go()}
               items={mapGroups.map((x) => {

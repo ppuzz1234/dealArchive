@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GRADE_THEME_NAMES, useApp } from "../context.jsx";
 import { api } from "../api.js";
+import { initials } from "../lib.js";
 import { Modal } from "./ui.jsx";
 
 const SIZE = 192;
@@ -69,7 +70,7 @@ export default function AvatarEditor({ user, onClose }) {
       <div className={`av-drop ${over ? "over" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}>
-        <span className="av-preview" aria-label="미리보기">{img ? <img src={img} alt="" /> : (user.name || "?").slice(-2)}</span>
+        <span className="av-preview" aria-label="미리보기">{img ? <img src={img} alt="" /> : initials(user.name)}</span>
         <div className="av-how">
           <b>사진을 여기에 끌어다 놓거나, 붙여넣으세요</b>
           <span>복사한 이미지는 Ctrl+V 로 바로 들어갑니다. 가운데를 정사각형으로 잘라 씁니다.</span>

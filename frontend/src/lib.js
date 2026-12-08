@@ -59,7 +59,7 @@ export const fmtAgo = (v) => {
 
 export const fmtSize = (n) => (n < 1024 ? `${n}B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(0)}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`);
 
-export const initials = (name = "") => name.slice(-2);
+export const initials = (name = "") => [...String(name || "?").trim()][0] || "?"; // 썸네일 글자 — 이름(닉네임)의 첫 글자(238번)
 
 /* "해외 사례 / 국내: ..." 형식의 사례 문자열을 해외/국내로 분리 */
 export function splitCases(text) {
